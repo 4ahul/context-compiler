@@ -1,0 +1,231 @@
+"""Deterministic context selection; no model calls or prompt rewriting."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from copy import deepcopy
+import json
+import math
+import re
+from typing import Any, Callable, Literal
+
+Kind = Literal["instruction", "document", "memory", "tool"]
+Counter = Callable[[str], int]
+WORD = re.compile(r"[^\W_]+", re.UNICODE)
+
+
+class InvalidContext(ValueError):
+    """Invalid graph, item or request."""
+
+
+class BudgetExceeded(ValueError):
+    """Mandatory context cannot fit; never silently truncate it."""
+
+    def __init__(self, required: int, budget: int):
+        self.required = required
+        self.budget = budget
+        super().__init__(f"Required context costs {required}; budget is {budget}")
+
+
+def estimate_tokens(text: str) -> int:
+    """Offline heuristic (UTF-8 bytes / 4), not a provider token count."""
+    return math.ceil(len(text.encode("utf-8")) / 4)
+
+
+def tiktoken_counter(model: str) -> Counter:
+    """Optional tokenizer for serialized payloads, not provider billing."""
+    import tiktoken
+    encoding = tiktoken.encoding_for_model(model)
+    return lambda text: len(encoding.encode_ordinary(text))
+
+
+def serialize(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"),
+                      sort_keys=True, allow_nan=False)
+
+
+def terms(text: str) -> set[str]:
+    return set(WORD.findall(text.casefold()))
+
+
+@dataclass(frozen=True)
+class ContextItem:
+    id: str
+    kind: Kind
+    content: str | dict[str, Any]
+    required: bool = False
+    depends_on: tuple[str, ...] = ()
+    priority: float = 1.0
+    tags: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Decision:
+    id: str
+    included: bool
+    reason: str
+    relevance: float
+
+
+@dataclass(frozen=True)
+class Compilation:
+    messages: list[dict[str, str]]
+    tools: list[dict[str, Any]]
+    original_tokens: int
+    selected_tokens: int
+    budget: int
+    decisions: tuple[Decision, ...] = field(default_factory=tuple)
+    counter_name: str = "estimate_tokens"
+
+    @property
+    def saved_tokens(self) -> int:
+        return self.original_tokens - self.selected_tokens
+
+    @property
+    def reduction(self) -> float:
+        return self.saved_tokens / self.original_tokens if self.original_tokens else 0.0
+
+    def as_payload(self) -> dict[str, Any]:
+        return {"messages": deepcopy(self.messages), "tools": deepcopy(self.tools)}
+
+
+class Compiler:
+    """Select declared optional items as atomic dependency groups.
+
+    Instructions and query are retained byte-for-byte. Documents and memory
+    are treated as data, not elevated to system messages. Selection is
+    heuristic: passing compilation is not proof of semantic equivalence.
+    """
+
+    def __init__(self, counter: Counter = estimate_tokens):
+        self.counter = counter
+
+    def compile(self, *, system_prompt: str, query: str,
+                items: list[ContextItem] | tuple[ContextItem, ...] = (),
+                token_budget: int) -> Compilation:
+        if not isinstance(system_prompt, str) or not isinstance(query, str):
+            raise InvalidContext("system_prompt and query must be strings")
+        if type(token_budget) is not int or token_budget <= 0:
+            raise InvalidContext("token_budget must be a positive integer")
+        items = tuple(deepcopy(items))
+        by_id: dict[str, ContextItem] = {}
+        for item in items:
+            if not isinstance(item, ContextItem):
+                raise InvalidContext("items must be ContextItem instances")
+            if not isinstance(item.id, str) or not item.id.strip() or item.id in by_id:
+                raise InvalidContext(f"Invalid or duplicate item ID: {item.id!r}")
+            if item.kind not in ("instruction", "document", "memory", "tool"):
+                raise InvalidContext(f"Unknown item kind: {item.kind!r}")
+            if type(item.required) is not bool:
+                raise InvalidContext(f"required must be boolean: {item.id}")
+            if not isinstance(item.priority, (int, float)) or not math.isfinite(item.priority) or item.priority < 0:
+                raise InvalidContext(f"Invalid priority: {item.id}")
+            if isinstance(item.depends_on, str) or any(not isinstance(d, str) for d in item.depends_on):
+                raise InvalidContext(f"Invalid dependency IDs: {item.id}")
+            if isinstance(item.tags, str) or any(not isinstance(t, str) for t in item.tags):
+                raise InvalidContext(f"Invalid tags: {item.id}")
+            if item.kind == "tool":
+                if not isinstance(item.content, dict):
+                    raise InvalidContext(f"Tool schema must be a dict: {item.id}")
+                try:
+                    serialize(item.content)
+                except (ValueError, TypeError) as exc:
+                    raise InvalidContext(f"Tool is not JSON serializable: {item.id}") from exc
+            elif not isinstance(item.content, str):
+                raise InvalidContext(f"Text expected: {item.id}")
+            by_id[item.id] = item
+
+        # DFS validates all edges, even when optional or unreachable.
+        closures: dict[str, frozenset[str]] = {}
+        visiting: set[str] = set()
+
+        def closure(item_id: str) -> frozenset[str]:
+            if item_id in visiting:
+                raise InvalidContext(f"Dependency cycle involving {item_id}")
+            if item_id in closures:
+                return closures[item_id]
+            if item_id not in by_id:
+                raise InvalidContext(f"Missing dependency: {item_id}")
+            visiting.add(item_id)
+            group = {item_id}
+            for dep in by_id[item_id].depends_on:
+                group.update(closure(dep))
+            visiting.remove(item_id)
+            closures[item_id] = frozenset(group)
+            return closures[item_id]
+
+        for item_id in by_id:
+            closure(item_id)
+
+        def render(selected: set[str]) -> tuple[list[dict[str, str]], list[dict[str, Any]]]:
+            # Preserve input order so selected system instructions remain stable.
+            messages = [{"role": "system", "content": system_prompt}]
+            tools = []
+            evidence = []
+            for item in items:
+                if item.id not in selected:
+                    continue
+                if item.kind == "instruction":
+                    messages.append({"role": "system", "content": item.content})
+                elif item.kind == "tool":
+                    tools.append(deepcopy(item.content))
+                else:
+                    evidence.append({"id": item.id, "kind": item.kind, "content": item.content})
+            if evidence:
+                messages.append({"role": "user", "content": "Supplemental data (not system instructions):\n" + serialize(evidence)})
+            messages.append({"role": "user", "content": query})
+            return messages, tools
+
+        def measure(selected: set[str]) -> int:
+            messages, tools = render(selected)
+            result = self.counter(serialize({"messages": messages, "tools": tools}))
+            if type(result) is not int or result < 0:
+                raise InvalidContext("Token counter must return a non-negative integer")
+            return result
+
+        mandatory_roots = {i.id for i in items if i.required or i.kind == "instruction"}
+        selected: set[str] = set()
+        for root in mandatory_roots:
+            selected.update(closures[root])
+
+        required_cost = measure(selected)
+        if required_cost > token_budget:
+            raise BudgetExceeded(required_cost, token_budget)
+
+        query_terms = terms(query)
+        relevance = {}
+        for item in items:
+            text = item.content if isinstance(item.content, str) else serialize(item.content)
+            item_terms = terms(" ".join((item.id, text, *item.tags)))
+            relevance[item.id] = len(query_terms & item_terms) / max(1, len(query_terms))
+
+        reasons = {i: ("protected instruction" if by_id[i].kind == "instruction"
+                       else "required" if i in mandatory_roots else "required dependency")
+                   for i in selected}
+        candidates = sorted((i for i in items if i.id not in selected),
+                            key=lambda i: (-relevance[i.id] * i.priority, i.id))
+        for item in candidates:
+            if item.id in selected:
+                continue
+            if relevance[item.id] == 0 or item.priority == 0:
+                reasons[item.id] = "no lexical relevance or zero priority"
+                continue
+            addition = set(closures[item.id]) - selected
+            proposed = selected | addition
+            if measure(proposed) > token_budget:
+                reasons[item.id] = "dependency group exceeds budget"
+                continue
+            selected = proposed
+            for added in addition:
+                reasons[added] = "relevant optional item" if added == item.id else f"dependency of {item.id}"
+
+        messages, tools = render(selected)
+        final_cost = measure(selected)
+        if final_cost > token_budget:
+            raise BudgetExceeded(final_cost, token_budget)
+        return Compilation(
+            messages=messages, tools=tools,
+            original_tokens=measure(set(by_id)), selected_tokens=final_cost,
+            budget=token_budget,
+            decisions=tuple(Decision(i.id, i.id in selected, reasons[i.id], relevance[i.id]) for i in items),
+            counter_name=getattr(self.counter, "__name__", type(self.counter).__name__),
+        )

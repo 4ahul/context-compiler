@@ -1,0 +1,10 @@
+{
+  "workload": "synthetic billing task; 153 candidate items",
+  "counter": "estimate_tokens",
+  "original_estimated_tokens": 24578,
+  "selected_estimated_tokens": 158,
+  "estimated_reduction_pct": 99.36,
+  "required_and_expected_items_retained": true,
+  "compiler_latency_ms": 7.823,
+  "model_quality_measured": false
+}

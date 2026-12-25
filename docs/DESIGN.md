@@ -1,0 +1,23 @@
+# Architecture v0.1
+
+## Problem
+LLM applications send instructions, tool descriptions, evidence and memory on each request. Selection should be measurable, explicit and auditable. Simple truncation can discard mandatory constraints and dependencies.
+
+## Compiler pipeline
+1. Validate manifest and unique IDs.
+2. Resolve dependency graph and reject missing references and cycles.
+3. Protect all instruction items, explicitly required roots and their closure.
+4. Render and count complete serialized payload. Fail closed if required context cannot fit.
+5. Rank optional evidence/tools by lexical overlap with query times priority, breaking ties by ID.
+6. Admit a candidate and its transitive dependencies together only if the resulting payload fits.
+7. Render in original manifest order and report decisions.
+
+## Design decisions
+- Python package, no runtime dependencies, provider-neutral core. No network.
+- Data objects and caller-defined token counter are the public API.
+- Tool identifiers and dependencies are developer-declared, not inferred.
+- No automatic instruction compression. Protected context is immutable in meaning and literal text at compilation; downstream models may still disregard it.
+- Optional items are explicitly eligible for pruning. A relevance heuristic cannot determine that an action is safe.
+- Output does not persist model conversation state: memory items are evidence strings, not preserved native tool-call transcripts.
+- Greedy selection is not globally optimal and recomputing serialized payload counts may become expensive at scale.
+- Data is not an authorization boundary. Applications must validate authorization, side effects and tool inputs separately.

@@ -1,0 +1,11 @@
+{
+  "system_prompt": "You are a billing assistant. Never charge without authorization.",
+  "query": "Validate credits before building an application.",
+  "token_budget": 500,
+  "items": [
+    {"id":"credit-policy","kind":"instruction","content":"Validate credits before any paid operation."},
+    {"id":"validate-credits","kind":"tool","content":{"type":"function","function":{"name":"validate_credits","description":"Validate available credits","parameters":{"type":"object","properties":{"user_id":{"type":"string"}},"required":["user_id"]}}},"depends_on":["credit-policy"]},
+    {"id":"pricing","kind":"document","content":"Application build credits are reserved before execution.","tags":["credits","building"]},
+    {"id":"calendar","kind":"tool","content":{"type":"function","function":{"name":"calendar_list","description":"List calendar events","parameters":{"type":"object"}}}}
+  ]
+}
