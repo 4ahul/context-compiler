@@ -1,12 +1,14 @@
 # Context Compiler
 
-**Working title · v0.1.0 · research prototype**
+**v0.2.0 · research prototype · Apache-2.0**
 
 A Python SDK for auditable, dependency-aware LLM context selection. Reduce unnecessary input while keeping declared mandatory instructions, query, required items and their transitive dependencies intact. No LLM call is required for compilation.
 
-## Install locally
+## Install
 
-Python 3.10+.
+Python 3.10+. Distribution name `ctxcompiler`, import name `contextcompiler`. Not yet published to PyPI; once released: `pip install ctxcompiler` (optional `pip install "ctxcompiler[tiktoken]"`).
+
+From source:
 
 ```bash
 python -m venv .venv
@@ -15,6 +17,7 @@ python -m pip install -e .
 python -m unittest discover -s tests -v
 python examples/benchmark.py
 contextcompiler examples/billing.json
+contextcompiler examples/billing.json --provider anthropic-messages   # or openai-chat / openai-responses
 ```
 
 On Windows PowerShell activate using `.venv\Scripts\Activate.ps1`. The core has no runtime package dependencies. To run without installing: `PYTHONPATH=src python -m unittest discover -s tests -v` (on PowerShell set `$env:PYTHONPATH="src"`).
@@ -48,18 +51,60 @@ print(result.as_payload())
 print(result.decisions)
 ```
 
-The payload uses a Chat Completions-style message list and passes through full tool dictionaries. Adapt it to the exact provider API; the SDK does not call providers or execute tools. Mark all necessary tools and facts as `required=True` if they cannot safely be dropped. All instruction items are mandatory by design.
+Without an adapter, the payload is a generic Chat Completions-style message list with full tool dictionaries. The SDK never calls providers or executes tools. Mark all necessary tools and facts as `required=True` if they cannot safely be dropped. All instruction items are mandatory by design.
+
+## Provider adapters (model-aware accounting)
+
+Pass an adapter so the budget is enforced on the exact provider request body, then build the request:
+
+```python
+from contextcompiler import AnthropicMessages, Compiler, OpenAIChat, reconcile
+
+adapter = AnthropicMessages()          # or OpenAIChat(), OpenAIResponses()
+result = Compiler(adapter=adapter).compile(system_prompt=..., query=..., items=items, token_budget=8000)
+request = adapter.request(result, model="claude-opus-5-6", max_output_tokens=16000)
+# send `request` with your own client, then reconcile estimate vs provider-reported usage:
+usage = adapter.usage(response_dict)   # SDK objects: response.model_dump()
+print(reconcile(result, usage, max_output_tokens=16000))
+```
+
+- `OpenAIChat` targets Chat Completions, `OpenAIResponses` the Responses API, `AnthropicMessages` the Messages API. Each instruction stays a separate system message/block; documents and memory stay user-role data.
+- Tools may be given in OpenAI (Chat or Responses), Anthropic or MCP shape. Native-shape tools pass through unchanged; others are converted with the JSON schema copied whole (converted Responses tools get an explicit `strict`, default `false`). Unrecognized shapes and duplicate tool names raise `InvalidContext`.
+- `request(**settings)` adds settings such as `temperature`, but rejects keys that would override compiled content (`messages`, `input`, `system`, `tools`, `model`, the max-tokens key).
+- `Usage` splits uncached input, cache reads, cache writes and output. `reconcile` reports estimate error, `estimate_ratio` (actual / estimated, includes provider framing overhead), estimated tool-definition tokens and output versus reserved `max_output_tokens`.
+- Choose `token_budget` as the model's context window minus `max_output_tokens`, with margin from observed `estimate_ratio`.
+- Custom adapters implement the `Adapter` protocol: `name`, `format(messages, tools)`, `request(...)`, `usage(response)`.
+
+## MCP tools
+
+```python
+from contextcompiler import from_mcp_tools
+items += from_mcp_tools(tools_list_result, server="billing", required=["validate_credits"])
+```
+
+Accepts an MCP `tools/list` result or its `tools` array. Keeps each tool dict whole (`inputSchema`, annotations, ...), item IDs become `server/name`, the provider-facing tool name stays the MCP name. Metadata only: nothing is executed or connected.
+
+## Shadow mode
+
+```python
+from contextcompiler import shadow
+run = shadow(Compiler(adapter=adapter), system_prompt=..., query=..., items=items, token_budget=8000)
+request = adapter.request(run.original, model=..., max_output_tokens=...)  # send the ORIGINAL
+print(run.report(adapter.usage(response_dict)))  # what compilation would have removed
+```
+
+`run.original` contains every item; `run.compiled` is what the compiler would send (or `None` with `run.error` if the budget can't fit — shadow mode never blocks the original). `projected_compiled_input_tokens` extrapolates from the original's measured ratio and is an estimate, not a measurement.
 
 ## Guarantees and non-guarantees
 
 - All declared instructions, query and required dependencies are kept, unchanged.
 - Tool schemas are kept whole, without rewriting; dependency cycles and missing dependencies are rejected.
-- The selected serialized payload fits the supplied counter's budget or compilation fails.
+- The selected serialized payload (provider request body when an adapter is set) fits the supplied counter's budget or compilation fails.
 - Default tokens are **estimated using UTF-8 bytes / 4**; they are not actual provider-billed tokens. Use a custom counter or optional `tiktoken_counter(model)` (requires a separately installed tiktoken package); accounting still needs provider-specific framing and output reserves.
 - Optional items use straightforward lexical overlap and priority; synonyms, multilingual queries and multi-step plans may be missed. No semantic equivalence or model behavior guarantee.
 - Retrieved documents are plain supplemental user-role data; they can still contain prompt injection. No security boundary is implied.
 - No telemetry, credentials, network requests, or third-party model calls.
-- The benchmark is synthetic and measures estimated payload reduction, not actual costs, model performance or task accuracy.
-- Project name and distribution availability have not been verified. A license and release policy require owner choice before distribution.
+- The benchmark is synthetic and measures estimated payload reduction, not actual costs, model performance or task accuracy. Its shadow section uses a fake provider; those "actual" numbers are not real provider counts.
+- Adapter formats follow public API shapes as of v0.2.0 and are tested offline only, not against live provider endpoints.
 
 See [ROADMAP.md](docs/ROADMAP.md), [DESIGN.md](docs/DESIGN.md) and [AGENTS.md](AGENTS.md) for the next development milestone.

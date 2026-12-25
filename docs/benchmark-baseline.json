@@ -5,6 +5,38 @@
   "selected_estimated_tokens": 158,
   "estimated_reduction_pct": 99.36,
   "required_and_expected_items_retained": true,
-  "compiler_latency_ms": 7.823,
-  "model_quality_measured": false
+  "compiler_latency_ms": 5.224,
+  "model_quality_measured": false,
+  "shadow_fake_provider": {
+    "openai-chat": {
+      "provider": "openai-chat",
+      "original_estimated_tokens": 24578,
+      "compiled_estimated_tokens": 158,
+      "estimated_reduction_pct": 99.36,
+      "error": null,
+      "original_actual_input_tokens": 10383,
+      "calibration_ratio": 0.4225,
+      "projected_compiled_input_tokens": 67
+    },
+    "openai-responses": {
+      "provider": "openai-responses",
+      "original_estimated_tokens": 24628,
+      "compiled_estimated_tokens": 158,
+      "estimated_reduction_pct": 99.36,
+      "error": null,
+      "original_actual_input_tokens": 10484,
+      "calibration_ratio": 0.4257,
+      "projected_compiled_input_tokens": 67
+    },
+    "anthropic-messages": {
+      "provider": "anthropic-messages",
+      "original_estimated_tokens": 23852,
+      "compiled_estimated_tokens": 157,
+      "estimated_reduction_pct": 99.34,
+      "error": null,
+      "original_actual_input_tokens": 10184,
+      "calibration_ratio": 0.427,
+      "projected_compiled_input_tokens": 67
+    }
+  }
 }
