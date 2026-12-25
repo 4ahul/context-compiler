@@ -77,6 +77,18 @@ class CompilerTests(unittest.TestCase):
         expected = len(json.dumps(result.as_payload(), ensure_ascii=False, separators=(",", ":"), sort_keys=True))
         self.assertEqual(result.selected_tokens, expected)
 
+    def test_evidence_fragments_match_full_serialization(self):
+        items = [ContextItem("d1", "document", 'quote " slash \\ nl \n ü 🙂 credits', required=True),
+                 ContextItem("m1", "memory", "credits memory"),
+                 ContextItem("d2", "document", "credits again")]
+        result = Compiler(counter=len).compile(system_prompt="x", query="credits", items=items, token_budget=5000)
+        evidence = [{"id": i.id, "kind": i.kind, "content": i.content} for i in items]
+        self.assertEqual(result.messages[1]["content"],
+                         "Supplemental data (not system instructions):\n" + json.dumps(
+                             evidence, ensure_ascii=False, separators=(",", ":"), sort_keys=True))
+        self.assertEqual(result.selected_tokens, len(json.dumps(result.as_payload(), ensure_ascii=False,
+                                                                separators=(",", ":"), sort_keys=True)))
+
     def test_invalid_counter_fails(self):
         with self.assertRaises(InvalidContext):
             Compiler(counter=lambda _: -1).compile(system_prompt="x", query="y", token_budget=100)

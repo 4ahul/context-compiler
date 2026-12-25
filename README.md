@@ -6,7 +6,7 @@ A Python SDK for auditable, dependency-aware LLM context selection. Reduce unnec
 
 ## Install
 
-Python 3.10+. Distribution name `ctxcompiler`, import name `contextcompiler`. Not yet published to PyPI; once released: `pip install ctxcompiler` (optional `pip install "ctxcompiler[tiktoken]"`).
+Python 3.10+. Distribution name `ctxcompiler`, import name `contextcompiler`. `pip install ctxcompiler` (optional tokenizer: `pip install "ctxcompiler[tiktoken]"`).
 
 From source:
 
@@ -69,8 +69,9 @@ print(reconcile(result, usage, max_output_tokens=16000))
 ```
 
 - `OpenAIChat` targets Chat Completions, `OpenAIResponses` the Responses API, `AnthropicMessages` the Messages API. Each instruction stays a separate system message/block; documents and memory stay user-role data.
-- Tools may be given in OpenAI (Chat or Responses), Anthropic or MCP shape. Native-shape tools pass through unchanged; others are converted with the JSON schema copied whole (converted Responses tools get an explicit `strict`, default `false`). Unrecognized shapes and duplicate tool names raise `InvalidContext`.
-- `request(**settings)` adds settings such as `temperature`, but rejects keys that would override compiled content (`messages`, `input`, `system`, `tools`, `model`, the max-tokens key).
+- Tools may be given in OpenAI (Chat or Responses), Anthropic or MCP shape. Every function tool is validated (name matching `^[a-zA-Z0-9_-]{1,64}$`, dict schema); native shapes then pass through unchanged and others are converted with the JSON schema copied whole (converted Responses tools get an explicit `strict`, default `false`). Provider built-in tools reach only their own provider (dated Anthropic server tools such as `web_search_20260318`; undated OpenAI built-ins such as `web_search`). Unrecognized shapes and duplicate tool names raise `InvalidContext`.
+- `AnthropicMessages` omits an empty system prompt and raises `InvalidContext` for whitespace-only text, which the Messages API rejects.
+- `request(**settings)` adds settings such as `temperature`, but rejects keys that would add unbudgeted context or override compiled content (`messages`, `input`, `system`, `tools`, `model`, the max-tokens key; Chat `functions`/`max_tokens`; Responses `instructions`/`previous_response_id`/`conversation`/`prompt`; Anthropic `mcp_servers`). A `Compilation` edited after `compile()` is refused.
 - `Usage` splits uncached input, cache reads, cache writes and output. `reconcile` reports estimate error, `estimate_ratio` (actual / estimated, includes provider framing overhead), estimated tool-definition tokens and output versus reserved `max_output_tokens`.
 - Choose `token_budget` as the model's context window minus `max_output_tokens`, with margin from observed `estimate_ratio`.
 - Custom adapters implement the `Adapter` protocol: `name`, `format(messages, tools)`, `request(...)`, `usage(response)`.
@@ -83,6 +84,8 @@ items += from_mcp_tools(tools_list_result, server="billing", required=["validate
 ```
 
 Accepts an MCP `tools/list` result or its `tools` array. Keeps each tool dict whole (`inputSchema`, annotations, ...), item IDs become `server/name`, the provider-facing tool name stays the MCP name. Metadata only: nothing is executed or connected.
+
+**MCP servers are untrusted input.** Tool names, descriptions and schemas are sent to the model as tool definitions, which providers treat as privileged context, so a malicious server can try to steer the model (tool poisoning). Import only from servers you trust and review their descriptions. Duplicate tool names across servers raise `InvalidContext` instead of letting one tool shadow another.
 
 ## Shadow mode
 
@@ -103,8 +106,9 @@ print(run.report(adapter.usage(response_dict)))  # what compilation would have r
 - Default tokens are **estimated using UTF-8 bytes / 4**; they are not actual provider-billed tokens. Use a custom counter or optional `tiktoken_counter(model)` (requires a separately installed tiktoken package); accounting still needs provider-specific framing and output reserves.
 - Optional items use straightforward lexical overlap and priority; synonyms, multilingual queries and multi-step plans may be missed. No semantic equivalence or model behavior guarantee.
 - Retrieved documents are plain supplemental user-role data; they can still contain prompt injection. No security boundary is implied.
-- No telemetry, credentials, network requests, or third-party model calls.
+- The core makes no telemetry, credential use, network requests or model calls (enforced by a static test). The optional `tiktoken_counter` relies on the `tiktoken` package, which may download encoding files on first use.
+- Malformed or hostile input (cycles, extreme nesting or dependency depth, NaN, invalid Unicode, non-integer usage counts) raises `InvalidContext` rather than crashing or being silently accepted. `tests/test_security.py` covers injection attempts against every adapter, tool-name shadowing, setting overrides, fuzzing of public entry points, and secret scanning of the repository.
 - The benchmark is synthetic and measures estimated payload reduction, not actual costs, model performance or task accuracy. Its shadow section uses a fake provider; those "actual" numbers are not real provider counts.
 - Adapter formats follow public API shapes as of v0.2.0 and are tested offline only, not against live provider endpoints.
 
-See [ROADMAP.md](docs/ROADMAP.md), [DESIGN.md](docs/DESIGN.md) and [AGENTS.md](AGENTS.md) for the next development milestone.
+See [ROADMAP.md](https://github.com/4ahul/context-compiler/blob/main/docs/ROADMAP.md), [DESIGN.md](https://github.com/4ahul/context-compiler/blob/main/docs/DESIGN.md) and [AGENTS.md](https://github.com/4ahul/context-compiler/blob/main/AGENTS.md) for the next development milestone.
