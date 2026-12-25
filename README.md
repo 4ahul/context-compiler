@@ -17,6 +17,7 @@ python -m pip install -e .
 python -m unittest discover -s tests -v
 python examples/benchmark.py
 contextcompiler examples/billing.json
+contextcompiler examples/billing.json --provider anthropic-messages   # or openai-chat / openai-responses
 ```
 
 On Windows PowerShell activate using `.venv\Scripts\Activate.ps1`. The core has no runtime package dependencies. To run without installing: `PYTHONPATH=src python -m unittest discover -s tests -v` (on PowerShell set `$env:PYTHONPATH="src"`).
@@ -59,7 +60,7 @@ Pass an adapter so the budget is enforced on the exact provider request body, th
 ```python
 from contextcompiler import AnthropicMessages, Compiler, OpenAIChat, reconcile
 
-adapter = AnthropicMessages()          # or OpenAIChat()
+adapter = AnthropicMessages()          # or OpenAIChat(), OpenAIResponses()
 result = Compiler(adapter=adapter).compile(system_prompt=..., query=..., items=items, token_budget=8000)
 request = adapter.request(result, model="claude-opus-5-6", max_output_tokens=16000)
 # send `request` with your own client, then reconcile estimate vs provider-reported usage:
@@ -67,8 +68,9 @@ usage = adapter.usage(response_dict)   # SDK objects: response.model_dump()
 print(reconcile(result, usage, max_output_tokens=16000))
 ```
 
-- `OpenAIChat` targets Chat Completions; `AnthropicMessages` targets the Messages API. Each instruction stays a separate system message/block; documents and memory stay user-role data.
-- Tools may be given in OpenAI, Anthropic or MCP shape. Native-shape tools pass through unchanged; others are converted with the JSON schema copied whole. Unrecognized shapes and duplicate tool names raise `InvalidContext`.
+- `OpenAIChat` targets Chat Completions, `OpenAIResponses` the Responses API, `AnthropicMessages` the Messages API. Each instruction stays a separate system message/block; documents and memory stay user-role data.
+- Tools may be given in OpenAI (Chat or Responses), Anthropic or MCP shape. Native-shape tools pass through unchanged; others are converted with the JSON schema copied whole (converted Responses tools get an explicit `strict`, default `false`). Unrecognized shapes and duplicate tool names raise `InvalidContext`.
+- `request(**settings)` adds settings such as `temperature`, but rejects keys that would override compiled content (`messages`, `input`, `system`, `tools`, `model`, the max-tokens key).
 - `Usage` splits uncached input, cache reads, cache writes and output. `reconcile` reports estimate error, `estimate_ratio` (actual / estimated, includes provider framing overhead), estimated tool-definition tokens and output versus reserved `max_output_tokens`.
 - Choose `token_budget` as the model's context window minus `max_output_tokens`, with margin from observed `estimate_ratio`.
 - Custom adapters implement the `Adapter` protocol: `name`, `format(messages, tools)`, `request(...)`, `usage(response)`.

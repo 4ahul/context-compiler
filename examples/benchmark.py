@@ -3,7 +3,7 @@
 The shadow section uses a fake provider (word-count tokenizer plus fixed
 overhead), so its "actual" numbers only exercise the reconciliation path.
 """
-from contextcompiler import AnthropicMessages, Compiler, ContextItem, OpenAIChat, shadow
+from contextcompiler import AnthropicMessages, Compiler, ContextItem, OpenAIChat, OpenAIResponses, shadow
 from contextcompiler.compiler import WORD, serialize
 import json
 import time
@@ -12,6 +12,8 @@ import time
 def fake_provider(adapter, request):
     tokens = len(WORD.findall(serialize(request))) + 7
     if isinstance(adapter, AnthropicMessages):
+        return {"usage": {"input_tokens": tokens, "output_tokens": 0}}
+    if isinstance(adapter, OpenAIResponses):
         return {"usage": {"input_tokens": tokens, "output_tokens": 0}}
     return {"usage": {"prompt_tokens": tokens, "completion_tokens": 0}}
 
@@ -46,7 +48,7 @@ def main():
     assert {d.id for d in result.decisions if d.included} == expected
 
     shadows = {}
-    for adapter in (OpenAIChat(), AnthropicMessages()):
+    for adapter in (OpenAIChat(), OpenAIResponses(), AnthropicMessages()):
         run = shadow(Compiler(adapter=adapter), **task)
         assert {d.id for d in run.compiled.decisions if d.included} == expected
         # Shadow mode sends the original request; the compiled one is only reported.

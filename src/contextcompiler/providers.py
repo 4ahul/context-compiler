@@ -66,6 +66,15 @@ def _usage(response: dict[str, Any]) -> dict[str, Any]:
     return usage
 
 
+def _openai_usage(u: dict[str, Any], input_key: str, output_key: str) -> Usage:
+    total = _count(u, input_key, True)  # OpenAI input counts include cached tokens
+    details = u.get(input_key + "_details") or {}
+    cached = _count(details, "cached_tokens")
+    if cached > total:
+        raise InvalidContext(f"cached_tokens exceeds {input_key}")
+    return Usage(total - cached, _count(u, output_key, True), cache_read_tokens=cached)
+
+
 def _count(usage: dict[str, Any], key: str, required: bool = False) -> int:
     if required and usage.get(key) is None:
         raise InvalidContext(f"Missing usage field {key}")
@@ -86,8 +95,10 @@ class _Base:
                                  f"Compiler(adapter=...) for {self.name!r} so the budget holds")
         if type(max_output_tokens) is not int or max_output_tokens <= 0:
             raise InvalidContext("max_output_tokens must be a positive integer")
+        reserved = {"messages", "input", "system", "tools", "model", self.max_tokens_key} & extra.keys()
+        if reserved:  # compiled content and budgeted settings come only from the compilation
+            raise InvalidContext(f"Settings may not override compiled content: {sorted(reserved)}")
         body = self.format(deepcopy(compilation.messages), deepcopy(compilation.tools))
-        # extra first: settings like temperature can't overwrite compiled content.
         return {**extra, "model": model, self.max_tokens_key: max_output_tokens, **body}
 
 
@@ -99,8 +110,8 @@ class OpenAIChat(_Base):
     def format(self, messages, tools):
         out = []
         for tool in tools:
-            if "type" in tool:  # already native (function or other typed tool)
-                out.append(tool)
+            if "type" in tool and (tool["type"] != "function" or isinstance(tool.get("function"), dict)):
+                out.append(tool)  # already native (nested function or other typed tool)
                 continue
             name, description, schema, strict = _tool_parts(tool)
             fn = {"name": name}
@@ -118,12 +129,35 @@ class OpenAIChat(_Base):
         return body
 
     def usage(self, response):
-        u = _usage(response)
-        prompt = _count(u, "prompt_tokens", True)  # includes cached tokens
-        cached = _count(u.get("prompt_tokens_details") or {}, "cached_tokens")
-        if cached > prompt:
-            raise InvalidContext("cached_tokens exceeds prompt_tokens")
-        return Usage(prompt - cached, _count(u, "completion_tokens", True), cache_read_tokens=cached)
+        return _openai_usage(_usage(response), "prompt_tokens", "completion_tokens")
+
+
+class OpenAIResponses(_Base):
+    """OpenAI Responses API: ``POST /v1/responses``."""
+    name = "openai-responses"
+    max_tokens_key = "max_output_tokens"
+
+    def format(self, messages, tools):
+        out = []
+        for tool in tools:
+            if "type" in tool and not isinstance(tool.get("function"), dict):
+                out.append(tool)  # already native (flat function or built-in tool)
+                continue
+            name, description, schema, strict = _tool_parts(tool)
+            t = {"type": "function", "name": name}
+            if description is not None:
+                t["description"] = description
+            t["parameters"] = schema if schema is not None else {"type": "object", "properties": {}}
+            t["strict"] = bool(strict)  # explicit: never inherit a provider default
+            out.append(t)
+        _unique_names(out)
+        body = {"input": messages}
+        if out:
+            body["tools"] = out
+        return body
+
+    def usage(self, response):
+        return _openai_usage(_usage(response), "input_tokens", "output_tokens")
 
 
 class AnthropicMessages(_Base):

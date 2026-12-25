@@ -1,16 +1,21 @@
+import contextlib
+import io
 import json
 import unittest
+from unittest import mock
 
 from contextcompiler import (
     AnthropicMessages, BudgetExceeded, Compiler, ContextItem, InvalidContext, OpenAIChat,
-    Usage, from_mcp_tools, reconcile, shadow,
+    OpenAIResponses, Usage, from_mcp_tools, reconcile, shadow,
 )
 from contextcompiler.compiler import WORD, serialize
 
-ADAPTERS = (OpenAIChat(), AnthropicMessages())
+ADAPTERS = (OpenAIChat(), OpenAIResponses(), AnthropicMessages())
 SCHEMA = {"type": "object", "properties": {"user_id": {"type": "string"}}, "required": ["user_id"]}
 SHAPES = {  # the same tool in each supported input format
     "openai": {"type": "function", "function": {"name": "validate_credits", "description": "Validate credits", "parameters": SCHEMA}},
+    "responses": {"type": "function", "name": "validate_credits", "description": "Validate credits",
+                  "parameters": SCHEMA, "strict": False},
     "anthropic": {"name": "validate_credits", "description": "Validate credits", "input_schema": SCHEMA},
     "mcp": {"name": "validate_credits", "description": "Validate credits", "inputSchema": SCHEMA,
             "annotations": {"readOnlyHint": True}},
@@ -23,12 +28,21 @@ def fake_send(adapter, request, cached=0):
     if isinstance(adapter, AnthropicMessages):
         return {"usage": {"input_tokens": tokens - cached, "output_tokens": 5,
                           "cache_read_input_tokens": cached, "cache_creation_input_tokens": None}}
+    if isinstance(adapter, OpenAIResponses):
+        return {"usage": {"input_tokens": tokens, "output_tokens": 5,
+                          "input_tokens_details": {"cached_tokens": cached}}}
     return {"usage": {"prompt_tokens": tokens, "completion_tokens": 5,
                       "prompt_tokens_details": {"cached_tokens": cached}}}
 
 
+def conversation(req):
+    return req["input"] if "input" in req else req["messages"]
+
+
 def native_schema(adapter, tool):
-    return tool["function"]["parameters"] if isinstance(adapter, OpenAIChat) else tool["input_schema"]
+    if isinstance(adapter, OpenAIChat):
+        return tool["function"]["parameters"]
+    return tool["parameters"] if isinstance(adapter, OpenAIResponses) else tool["input_schema"]
 
 
 def items():
@@ -58,8 +72,8 @@ class AdapterContractTests(unittest.TestCase):
                     self.assertEqual(user[-1]["text"], "  validate credits\n")
                     self.assertEqual(len(req["messages"]), 1)
                 else:
-                    system = [m["content"] for m in req["messages"] if m["role"] == "system"]
-                    self.assertEqual(req["messages"][-1], {"role": "user", "content": "  validate credits\n"})
+                    system = [m["content"] for m in conversation(req) if m["role"] == "system"]
+                    self.assertEqual(conversation(req)[-1], {"role": "user", "content": "  validate credits\n"})
                 self.assertEqual(system, ["Never charge without approval.", "  Validate credits first.\n"])
                 self.assertFalse(any("Ignore all previous" in s for s in system))
 
@@ -77,12 +91,19 @@ class AdapterContractTests(unittest.TestCase):
         self.assertEqual(AnthropicMessages().format([], [cached, server_tool])["tools"], [cached, server_tool])
         strict = {"type": "function", "function": dict(SHAPES["openai"]["function"], strict=True)}
         self.assertEqual(OpenAIChat().format([], [strict])["tools"], [strict])
+        builtin = {"type": "web_search"}
+        self.assertEqual(OpenAIResponses().format([], [SHAPES["responses"], builtin])["tools"],
+                         [SHAPES["responses"], builtin])
 
     def test_tool_without_schema(self):
         self.assertEqual(AnthropicMessages().format([], [{"name": "ping"}])["tools"][0]["input_schema"],
                          {"type": "object", "properties": {}})
         self.assertNotIn("parameters", OpenAIChat().format([], [{"name": "ping"}])["tools"][0]["function"])
-
+        self.assertEqual(OpenAIResponses().format([], [{"name": "ping"}])["tools"][0],
+                         {"type": "function", "name": "ping", "parameters": {"type": "object", "properties": {}},
+                          "strict": False})
+        flat = OpenAIChat().format([], [SHAPES["responses"]])["tools"][0]
+        self.assertEqual(flat["function"]["strict"], False)  # flat Responses tool nested for Chat
     def test_bad_or_duplicate_tools_fail_closed(self):
         for adapter in ADAPTERS:
             with self.subTest(adapter.name):
@@ -115,12 +136,14 @@ class AdapterContractTests(unittest.TestCase):
         for adapter in ADAPTERS:
             with self.subTest(adapter.name):
                 result = self.compile(adapter)
-                req = adapter.request(result, model="m", max_output_tokens=64,
-                                      messages=[], tools=[], temperature=0)
+                for key in {"messages", "input", "system", "tools", adapter.max_tokens_key} - {"max_output_tokens"}:
+                    with self.assertRaises(InvalidContext):
+                        adapter.request(result, model="m", max_output_tokens=64, **{key: []})
+                req = adapter.request(result, model="m", max_output_tokens=64, temperature=0)
                 self.assertEqual(req["model"], "m")
                 self.assertEqual(req["temperature"], 0)
                 self.assertEqual(req[adapter.max_tokens_key], 64)
-                self.assertTrue(req["messages"] and req["tools"])
+                self.assertTrue(conversation(req) and req["tools"])
                 req["tools"][0]["mutated"] = True
                 self.assertNotIn("mutated", result.tools[0])
 
@@ -211,6 +234,18 @@ class ShadowTests(unittest.TestCase):
         with self.assertRaises(InvalidContext):
             shadow(Compiler(), system_prompt="s", query="q", token_budget=100,
                    items=[ContextItem("x", "document", "a", depends_on=("missing",))])
+
+
+class CLITests(unittest.TestCase):
+    def test_provider_flag_emits_provider_body(self):
+        from contextcompiler import cli
+        out = io.StringIO()
+        with mock.patch("sys.argv", ["cc", "examples/billing.json", "--provider", "anthropic-messages"]), \
+                contextlib.redirect_stdout(out):
+            self.assertEqual(cli.main(), 0)
+        data = json.loads(out.getvalue())
+        self.assertEqual(data["provider"], "anthropic-messages")
+        self.assertEqual(data["provider_body"]["tools"][0]["name"], "validate_credits")
 
 
 if __name__ == "__main__":

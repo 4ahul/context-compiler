@@ -8,13 +8,13 @@
 - [x] Decision report, offline unit tests, synthetic benchmark
 
 ## Milestone 1 — model-aware accounting and adapters
-- [x] Provider-specific adapters for structured tool schema and conversation formats (OpenAI Chat Completions, Anthropic Messages).
+- [x] Provider-specific adapters for structured tool schema and conversation formats (OpenAI Chat Completions and Responses, Anthropic Messages) and CLI `--provider`.
 - [x] Real usage reconciliation; account separately for input, output reservations, caching and tool costs.
 - [x] Provider-independent adapter contract tests with a fake provider. Optional tokenizer: tiktoken only; Anthropic has no offline tokenizer, so calibrate with `reconcile`.
 - [x] Import MCP tool metadata without executing tools. Preserve complete schemas and map tool IDs.
 - [x] Shadow mode: compile but send original input; report selected versus original context.
 - [ ] Validate adapters against live provider endpoints (needs owner approval for paid calls).
-- [ ] OpenAI Responses API and other provider adapters, on demand.
+- [ ] Other provider adapters (Gemini, Bedrock Converse, ...), on demand.
 
 ## Milestone 2 — evidence-based selection
 - [ ] Evaluation corpus of anonymized or synthetic tasks with expected tool/evidence IDs.
