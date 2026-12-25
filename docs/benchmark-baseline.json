@@ -5,8 +5,13 @@
   "selected_estimated_tokens": 158,
   "estimated_reduction_pct": 99.36,
   "required_and_expected_items_retained": true,
-  "compiler_latency_ms": 5.899,
+  "compiler_latency_ms": 4.824,
   "model_quality_measured": false,
+  "large_catalog": {
+    "candidate_items": 801,
+    "selected_items": 801,
+    "compiler_latency_ms": 23.05
+  },
   "shadow_fake_provider": {
     "openai-chat": {
       "provider": "openai-chat",

@@ -47,6 +47,19 @@ def main():
     elapsed = (time.perf_counter() - start) * 1000
     assert {d.id for d in result.decisions if d.included} == expected
 
+    # Large catalog: 800 relevant tools/documents, roomy budget (most candidates fit).
+    catalog = [ContextItem("policy", "instruction", "Validate credits before charging.")]
+    for i in range(800):
+        if i % 2:
+            catalog.append(ContextItem(f"tool-{i}", "tool", {"type": "function", "function": {
+                "name": f"credits_{i}", "description": "Credits tool " + "detail " * 20,
+                "parameters": {"type": "object", "properties": {"id": {"type": "string"}}}}}))
+        else:
+            catalog.append(ContextItem(f"doc-{i}", "document", "Credits evidence " * 30))
+    start = time.perf_counter()
+    large = Compiler().compile(system_prompt="s", query="validate credits", items=catalog, token_budget=320000)
+    large_ms = (time.perf_counter() - start) * 1000
+
     shadows = {}
     for adapter in (OpenAIChat(), OpenAIResponses(), AnthropicMessages()):
         run = shadow(Compiler(adapter=adapter), **task)
@@ -65,6 +78,8 @@ def main():
         "required_and_expected_items_retained": True,
         "compiler_latency_ms": round(elapsed, 3),
         "model_quality_measured": False,
+        "large_catalog": {"candidate_items": len(catalog), "selected_items": sum(d.included for d in large.decisions),
+                          "compiler_latency_ms": round(large_ms, 3)},
         "shadow_fake_provider": shadows,
     }, indent=2))
 

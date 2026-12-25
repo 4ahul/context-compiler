@@ -1,4 +1,5 @@
 import json
+import random
 import unittest
 
 from contextcompiler import Compiler, ContextItem, InvalidContext, BudgetExceeded
@@ -101,6 +102,32 @@ class CompilerTests(unittest.TestCase):
     def test_stopword_only_query_still_scores(self):
         result = self.compile([ContextItem("x", "document", "what is this")], query="what is this")
         self.assertGreater(result.decisions[0].relevance, 0)
+
+    def test_batched_admission_matches_one_by_one_greedy(self):
+        from contextcompiler import AnthropicMessages, OpenAIChat, OpenAIResponses, estimate_tokens
+        rng = random.Random(7)
+        vocab = ["credits", "validate", "refund", "invoice", "calendar", "travel", "user", "build"]
+        exact = lambda text: estimate_tokens(text)  # unknown counter: forces one-by-one admission
+        for case in range(300):
+            items = []
+            for n in range(rng.randint(1, 40)):
+                kind = rng.choice(["document", "memory", "tool", "document", "instruction"] if n % 9 else ["document"])
+                text = " ".join(rng.choices(vocab, k=rng.randint(1, 30)))
+                content = {"name": f"t{n}", "description": text, "input_schema": {"type": "object"}} if kind == "tool" else text
+                deps = tuple(rng.sample([i.id for i in items], k=min(len(items), rng.choice([0, 0, 1, 2]))))
+                items.append(ContextItem(f"i{n}", kind, content, required=rng.random() < 0.08, depends_on=deps,
+                                         priority=rng.choice([0, 0.5, 1, 2])))
+            adapter = rng.choice([None, OpenAIChat(), OpenAIResponses(), AnthropicMessages()])
+            kwargs = dict(system_prompt="s", query=" ".join(rng.sample(vocab, 2)), items=items,
+                          token_budget=rng.randint(20, 3000))
+            outcomes = []
+            for counter in (estimate_tokens, exact):
+                try:
+                    r = Compiler(counter=counter, adapter=adapter).compile(**kwargs)
+                    outcomes.append((r.messages, r.tools, r.selected_tokens, r.decisions, r.digest))
+                except BudgetExceeded as exc:
+                    outcomes.append(("budget", exc.required))
+            self.assertEqual(outcomes[0], outcomes[1], f"case {case}")
 
     def test_invalid_counter_fails(self):
         with self.assertRaises(InvalidContext):

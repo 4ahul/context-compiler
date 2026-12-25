@@ -19,7 +19,7 @@ LLM applications send instructions, tool descriptions, evidence and memory on ea
 - No automatic instruction compression. Protected context is immutable in meaning and literal text at compilation; downstream models may still disregard it.
 - Optional items are explicitly eligible for pruning. A relevance heuristic cannot determine that an action is safe.
 - Output does not persist model conversation state: memory items are evidence strings, not preserved native tool-call transcripts.
-- Greedy selection is not globally optimal and recomputing serialized payload counts may become expensive at scale.
+- Greedy selection is not globally optimal. Each admission test counts the full serialized payload. With the built-in byte counters and adapters (payload count only grows as items are added), runs of candidates are admitted in doubling batches, which gives the same result as one-by-one greedy (property-tested) with far fewer counts. Rejections are still tested singly, so tight budgets over large catalogs cost one full count per rejected candidate.
 - Data is not an authorization boundary. Applications must validate authorization, side effects and tool inputs separately.
 
 ## Provider adapters (v0.2)
