@@ -53,7 +53,10 @@ def _tool_parts(tool: dict[str, Any]) -> tuple[str, Any, dict[str, Any] | None, 
 
 
 def _unique_names(tools: list[dict[str, Any]]) -> None:
-    names = [t.get("name") or t.get("function", {}).get("name") for t in tools]
+    names = [t.get("name") or (t["function"].get("name") if isinstance(t.get("function"), dict) else None)
+             for t in tools]
+    if any(n is not None and not isinstance(n, str) for n in names):
+        raise InvalidContext("Tool names must be strings")
     dupes = sorted({n for n in names if n and names.count(n) > 1})
     if dupes:
         raise InvalidContext(f"Duplicate tool names for provider: {dupes}")
@@ -69,6 +72,8 @@ def _usage(response: dict[str, Any]) -> dict[str, Any]:
 def _openai_usage(u: dict[str, Any], input_key: str, output_key: str) -> Usage:
     total = _count(u, input_key, True)  # OpenAI input counts include cached tokens
     details = u.get(input_key + "_details") or {}
+    if not isinstance(details, dict):
+        raise InvalidContext(f"Invalid usage field {input_key}_details")
     cached = _count(details, "cached_tokens")
     if cached > total:
         raise InvalidContext(f"cached_tokens exceeds {input_key}")

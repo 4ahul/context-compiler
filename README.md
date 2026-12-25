@@ -103,7 +103,8 @@ print(run.report(adapter.usage(response_dict)))  # what compilation would have r
 - Default tokens are **estimated using UTF-8 bytes / 4**; they are not actual provider-billed tokens. Use a custom counter or optional `tiktoken_counter(model)` (requires a separately installed tiktoken package); accounting still needs provider-specific framing and output reserves.
 - Optional items use straightforward lexical overlap and priority; synonyms, multilingual queries and multi-step plans may be missed. No semantic equivalence or model behavior guarantee.
 - Retrieved documents are plain supplemental user-role data; they can still contain prompt injection. No security boundary is implied.
-- No telemetry, credentials, network requests, or third-party model calls.
+- The core makes no telemetry, credential use, network requests or model calls (enforced by a static test). The optional `tiktoken_counter` relies on the `tiktoken` package, which may download encoding files on first use.
+- Malformed or hostile input (cycles, extreme nesting or dependency depth, NaN, invalid Unicode, non-integer usage counts) raises `InvalidContext` rather than crashing or being silently accepted. `tests/test_security.py` covers injection attempts against every adapter, tool-name shadowing, setting overrides, fuzzing of public entry points, and secret scanning of the repository.
 - The benchmark is synthetic and measures estimated payload reduction, not actual costs, model performance or task accuracy. Its shadow section uses a fake provider; those "actual" numbers are not real provider counts.
 - Adapter formats follow public API shapes as of v0.2.0 and are tested offline only, not against live provider endpoints.
 

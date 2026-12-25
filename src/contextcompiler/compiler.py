@@ -108,10 +108,23 @@ class Compiler:
     def compile(self, *, system_prompt: str, query: str,
                 items: list[ContextItem] | tuple[ContextItem, ...] = (),
                 token_budget: int) -> Compilation:
+        try:
+            return self._compile(system_prompt, query, items, token_budget)
+        except RecursionError as exc:  # hostile nesting or dependency depth: fail closed
+            raise InvalidContext("Input nesting or dependency depth exceeds the recursion limit") from exc
+
+    def _compile(self, system_prompt: str, query: str,
+                 items: list[ContextItem] | tuple[ContextItem, ...], token_budget: int) -> Compilation:
         if not isinstance(system_prompt, str) or not isinstance(query, str):
             raise InvalidContext("system_prompt and query must be strings")
         if type(token_budget) is not int or token_budget <= 0:
             raise InvalidContext("token_budget must be a positive integer")
+        if not isinstance(items, (list, tuple)):
+            raise InvalidContext("items must be a list or tuple")
+        try:
+            (system_prompt + query).encode("utf-8")
+        except UnicodeEncodeError as exc:
+            raise InvalidContext("system_prompt and query must be valid Unicode") from exc
         items = tuple(deepcopy(items))
         by_id: dict[str, ContextItem] = {}
         for item in items:
@@ -123,21 +136,24 @@ class Compiler:
                 raise InvalidContext(f"Unknown item kind: {item.kind!r}")
             if type(item.required) is not bool:
                 raise InvalidContext(f"required must be boolean: {item.id}")
-            if not isinstance(item.priority, (int, float)) or not math.isfinite(item.priority) or item.priority < 0:
+            try:
+                valid = type(item.priority) in (int, float) and 0 <= float(item.priority) < math.inf
+            except OverflowError:  # int too large for float math
+                valid = False
+            if not valid:
                 raise InvalidContext(f"Invalid priority: {item.id}")
-            if isinstance(item.depends_on, str) or any(not isinstance(d, str) for d in item.depends_on):
+            if not isinstance(item.depends_on, (list, tuple)) or any(not isinstance(d, str) for d in item.depends_on):
                 raise InvalidContext(f"Invalid dependency IDs: {item.id}")
-            if isinstance(item.tags, str) or any(not isinstance(t, str) for t in item.tags):
+            if not isinstance(item.tags, (list, tuple)) or any(not isinstance(t, str) for t in item.tags):
                 raise InvalidContext(f"Invalid tags: {item.id}")
-            if item.kind == "tool":
-                if not isinstance(item.content, dict):
-                    raise InvalidContext(f"Tool schema must be a dict: {item.id}")
-                try:
-                    serialize(item.content)
-                except (ValueError, TypeError) as exc:
-                    raise InvalidContext(f"Tool is not JSON serializable: {item.id}") from exc
-            elif not isinstance(item.content, str):
+            if item.kind == "tool" and not isinstance(item.content, dict):
+                raise InvalidContext(f"Tool schema must be a dict: {item.id}")
+            if item.kind != "tool" and not isinstance(item.content, str):
                 raise InvalidContext(f"Text expected: {item.id}")
+            try:  # JSON-safe (no NaN, cycles, odd keys) and valid UTF-8 (no lone surrogates)
+                serialize([item.id, item.content, item.tags]).encode("utf-8")
+            except (ValueError, TypeError) as exc:
+                raise InvalidContext(f"Item is not valid JSON/Unicode: {item.id!r}") from exc
             by_id[item.id] = item
 
         # DFS validates all edges, even when optional or unreachable.
@@ -162,6 +178,9 @@ class Compiler:
         for item_id in by_id:
             closure(item_id)
 
+        fragments = {i.id: serialize({"id": i.id, "kind": i.kind, "content": i.content})
+                     for i in items if i.kind in ("document", "memory")}
+
         def render(selected: set[str]) -> tuple[list[dict[str, str]], list[dict[str, Any]]]:
             # Preserve input order so selected system instructions remain stable.
             messages = [{"role": "system", "content": system_prompt}]
@@ -173,11 +192,13 @@ class Compiler:
                 if item.kind == "instruction":
                     messages.append({"role": "system", "content": item.content})
                 elif item.kind == "tool":
-                    tools.append(deepcopy(item.content))
+                    tools.append(item.content)  # items were deep-copied on entry
                 else:
-                    evidence.append({"id": item.id, "kind": item.kind, "content": item.content})
+                    evidence.append(fragments[item.id])
             if evidence:
-                messages.append({"role": "user", "content": "Supplemental data (not system instructions):\n" + serialize(evidence)})
+                # Same bytes as serialize(list of evidence dicts); fragments are encoded once.
+                messages.append({"role": "user", "content": "Supplemental data (not system instructions):\n["
+                                 + ",".join(evidence) + "]"})
             messages.append({"role": "user", "content": query})
             return messages, tools
 
@@ -218,6 +239,8 @@ class Compiler:
                    for i in selected}
         candidates = sorted((i for i in items if i.id not in selected),
                             key=lambda i: (-relevance[i.id] * i.priority, i.id))
+        # ponytail: one full payload count per candidate is O(n * payload); fine for hundreds of
+        # items. Upgrade path: batch-admit runs of candidates when the counter is monotonic.
         for item in candidates:
             if item.id in selected:
                 continue

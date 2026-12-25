@@ -18,6 +18,8 @@ def main() -> int:
     try:
         with open(args.manifest, encoding="utf-8") as file:
             data = json.load(file)
+        if not isinstance(data, dict) or not isinstance(data.get("items", []), list):
+            raise ValueError("manifest must be a JSON object with an items list")
         data["items"] = [ContextItem(**item) for item in data.get("items", [])]
         adapter = ADAPTERS[args.provider]() if args.provider else None
         result = Compiler(adapter=adapter).compile(**data)
@@ -26,7 +28,7 @@ def main() -> int:
             output["provider_body"] = adapter.format(result.messages, result.tools)
         print(json.dumps(output, ensure_ascii=False, indent=2))
         return 0
-    except (OSError, ValueError, TypeError, KeyError) as exc:
+    except (OSError, ValueError, TypeError, KeyError, RecursionError) as exc:
         print(f"Compilation failed: {exc}", file=sys.stderr)
         return 2
 
