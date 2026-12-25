@@ -5,7 +5,7 @@
   "selected_estimated_tokens": 158,
   "estimated_reduction_pct": 99.36,
   "required_and_expected_items_retained": true,
-  "compiler_latency_ms": 8.756,
+  "compiler_latency_ms": 5.916,
   "model_quality_measured": false,
   "shadow_fake_provider": {
     "openai-chat": {

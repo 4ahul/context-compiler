@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from copy import deepcopy
+import hashlib
 import json
 import math
 import re
@@ -38,7 +39,11 @@ def tiktoken_counter(model: str) -> Counter:
     """Optional tokenizer for serialized payloads, not provider billing."""
     import tiktoken
     encoding = tiktoken.encoding_for_model(model)
-    return lambda text: len(encoding.encode_ordinary(text))
+
+    def count(text: str) -> int:
+        return len(encoding.encode_ordinary(text))
+    count.__name__ = f"tiktoken:{model}"
+    return count
 
 
 def serialize(value: Any) -> str:
@@ -48,6 +53,20 @@ def serialize(value: Any) -> str:
 
 def terms(text: str) -> set[str]:
     return set(WORD.findall(text.casefold()))
+
+
+def tool_text(value: Any, key: str | None = None) -> str:
+    """Words a model reads in a tool (names, descriptions, property names), not JSON keywords."""
+    if isinstance(value, dict):
+        return " ".join(([*value] if key == "properties" else []) + [tool_text(v, k) for k, v in value.items()])
+    if isinstance(value, list):
+        return " ".join(tool_text(v, key) for v in value)
+    return value if isinstance(value, str) and key != "type" else ""
+
+
+def content_digest(messages: list[dict[str, str]], tools: list[dict[str, Any]]) -> str:
+    """Digest of compiled content; adapters refuse a Compilation edited after compile."""
+    return hashlib.sha256(serialize([messages, tools]).encode("utf-8")).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -80,6 +99,7 @@ class Compilation:
     counter_name: str = "estimate_tokens"
     provider: str = "generic"
     tool_tokens: int = 0
+    digest: str = ""
 
     @property
     def saved_tokens(self) -> int:
@@ -156,27 +176,28 @@ class Compiler:
                 raise InvalidContext(f"Item is not valid JSON/Unicode: {item.id!r}") from exc
             by_id[item.id] = item
 
-        # DFS validates all edges, even when optional or unreachable.
+        # Iterative DFS validates all edges, even optional or unreachable ones, at any depth.
         closures: dict[str, frozenset[str]] = {}
-        visiting: set[str] = set()
-
-        def closure(item_id: str) -> frozenset[str]:
-            if item_id in visiting:
-                raise InvalidContext(f"Dependency cycle involving {item_id}")
-            if item_id in closures:
-                return closures[item_id]
-            if item_id not in by_id:
-                raise InvalidContext(f"Missing dependency: {item_id}")
-            visiting.add(item_id)
-            group = {item_id}
-            for dep in by_id[item_id].depends_on:
-                group.update(closure(dep))
-            visiting.remove(item_id)
-            closures[item_id] = frozenset(group)
-            return closures[item_id]
-
-        for item_id in by_id:
-            closure(item_id)
+        for root in by_id:
+            if root in closures:
+                continue
+            path = {root}
+            stack = [(root, iter(by_id[root].depends_on))]
+            while stack:
+                node, deps = stack[-1]
+                for dep in deps:
+                    if dep not in by_id:
+                        raise InvalidContext(f"Missing dependency: {dep}")
+                    if dep in path:
+                        raise InvalidContext(f"Dependency cycle involving {dep}")
+                    if dep not in closures:
+                        path.add(dep)
+                        stack.append((dep, iter(by_id[dep].depends_on)))
+                        break
+                else:
+                    stack.pop()
+                    path.discard(node)
+                    closures[node] = frozenset({node}).union(*(closures[d] for d in by_id[node].depends_on))
 
         fragments = {i.id: serialize({"id": i.id, "kind": i.kind, "content": i.content})
                      for i in items if i.kind in ("document", "memory")}
@@ -213,7 +234,7 @@ class Compiler:
             messages, tools = render(selected)
             if self.adapter is None:
                 return {"messages": messages, "tools": tools}
-            return self.adapter.format(messages, tools)
+            return self.adapter.format(messages, deepcopy(tools))  # adapters may mutate
 
         def measure(selected: set[str]) -> int:
             return count(payload(selected))
@@ -230,7 +251,7 @@ class Compiler:
         query_terms = terms(query)
         relevance = {}
         for item in items:
-            text = item.content if isinstance(item.content, str) else serialize(item.content)
+            text = item.content if isinstance(item.content, str) else tool_text(item.content)
             item_terms = terms(" ".join((item.id, text, *item.tags)))
             relevance[item.id] = len(query_terms & item_terms) / max(1, len(query_terms))
 
@@ -269,4 +290,5 @@ class Compiler:
             counter_name=getattr(self.counter, "__name__", type(self.counter).__name__),
             provider=self.adapter.name if self.adapter else "generic",
             tool_tokens=count(final["tools"]) if final.get("tools") else 0,
+            digest=content_digest(messages, tools),
         )

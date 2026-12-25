@@ -1,0 +1,3 @@
+include .gitignore AGENTS.md
+recursive-include docs *.md *.json
+recursive-include examples *.json *.py

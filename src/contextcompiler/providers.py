@@ -8,10 +8,16 @@ from __future__ import annotations
 
 from copy import deepcopy
 from dataclasses import dataclass, replace
+import re
 import sys
-from typing import Any, Protocol
+from typing import Any, Callable, Protocol
 
-from .compiler import BudgetExceeded, Compilation, Compiler, ContextItem, InvalidContext
+from .compiler import BudgetExceeded, Compilation, Compiler, ContextItem, InvalidContext, content_digest
+
+SCHEMA_KEYS = ("parameters", "input_schema", "inputSchema")
+TOOL_NAME = re.compile(r"[a-zA-Z0-9_-]{1,64}")  # OpenAI and Anthropic function-name rule
+ANTHROPIC_SERVER_TOOL = re.compile(r"[a-z0-9_]+_\d{8}")  # e.g. web_search_20260318
+JSON_SCHEMA_TYPES = {"object", "array", "string", "number", "integer", "boolean", "null"}
 
 
 @dataclass(frozen=True)
@@ -43,13 +49,36 @@ class Adapter(Protocol):
 
 
 def _tool_parts(tool: dict[str, Any]) -> tuple[str, Any, dict[str, Any] | None, Any]:
-    """Name, description, JSON schema and strict flag from OpenAI, Anthropic or MCP shapes."""
-    fn = tool["function"] if tool.get("type") == "function" and isinstance(tool.get("function"), dict) else tool
-    schema = next((fn[k] for k in ("parameters", "input_schema", "inputSchema") if k in fn), None)
+    """Validated name, description, JSON schema and strict flag from OpenAI, Anthropic or MCP shapes."""
+    fn = tool["function"] if isinstance(tool.get("function"), dict) else tool
+    schema = next((fn[k] for k in SCHEMA_KEYS if k in fn), None)
     name = fn.get("name")
-    if not isinstance(name, str) or not name or (schema is not None and not isinstance(schema, dict)):
-        raise InvalidContext(f"Unrecognized tool definition: {name!r}")
+    if not isinstance(name, str) or not TOOL_NAME.fullmatch(name):
+        raise InvalidContext(f"Invalid tool name {name!r}: providers require 1-64 of [a-zA-Z0-9_-]")
+    if schema is not None and not isinstance(schema, dict):
+        raise InvalidContext(f"Tool schema must be a dict: {name}")
     return name, fn.get("description"), schema, fn.get("strict")
+
+
+def _format_tools(tools: list[Any], native: Callable[[dict], bool], convert: Callable[..., dict],
+                  server_tools: bool) -> list[dict[str, Any]]:
+    """Validate every tool; pass native shapes through, convert the rest, fail closed otherwise."""
+    out = []
+    for tool in tools:
+        if not isinstance(tool, dict):
+            raise InvalidContext("Tool definitions must be dicts")
+        kind = tool.get("type")
+        if kind in (None, "function") or "function" in tool or any(k in tool for k in SCHEMA_KEYS):
+            parts = _tool_parts(tool)  # validates native shapes too
+            out.append(tool if native(tool) else convert(*parts))
+            continue
+        # Provider built-in tool: Anthropic server tools are dated, OpenAI built-ins are not.
+        dated = isinstance(kind, str) and ANTHROPIC_SERVER_TOOL.fullmatch(kind) is not None
+        if not isinstance(kind, str) or kind in JSON_SCHEMA_TYPES or dated != server_tools:
+            raise InvalidContext(f"Tool type {kind!r} is not supported by this provider")
+        out.append(tool)
+    _unique_names(out)
+    return out
 
 
 def _unique_names(tools: list[dict[str, Any]]) -> None:
@@ -81,9 +110,11 @@ def _openai_usage(u: dict[str, Any], input_key: str, output_key: str) -> Usage:
 
 
 def _count(usage: dict[str, Any], key: str, required: bool = False) -> int:
-    if required and usage.get(key) is None:
-        raise InvalidContext(f"Missing usage field {key}")
-    value = usage.get(key) or 0
+    value = usage.get(key)
+    if value is None:
+        if required:
+            raise InvalidContext(f"Missing usage field {key}")
+        value = 0
     if type(value) is not int or value < 0:
         raise InvalidContext(f"Invalid usage field {key}: {value!r}")
     return value
@@ -92,6 +123,8 @@ def _count(usage: dict[str, Any], key: str, required: bool = False) -> int:
 class _Base:
     name = "base"
     max_tokens_key = "max_tokens"
+    # Request keys that would add unbudgeted context or replace compiled content.
+    reserved = frozenset({"messages", "input", "system", "tools", "model"})
 
     def request(self, compilation: Compilation, *, model: str, max_output_tokens: int,
                 **extra: Any) -> dict[str, Any]:
@@ -100,9 +133,11 @@ class _Base:
                                  f"Compiler(adapter=...) for {self.name!r} so the budget holds")
         if type(max_output_tokens) is not int or max_output_tokens <= 0:
             raise InvalidContext("max_output_tokens must be a positive integer")
-        reserved = {"messages", "input", "system", "tools", "model", self.max_tokens_key} & extra.keys()
-        if reserved:  # compiled content and budgeted settings come only from the compilation
-            raise InvalidContext(f"Settings may not override compiled content: {sorted(reserved)}")
+        blocked = (self.reserved | {self.max_tokens_key}) & extra.keys()
+        if blocked:  # compiled content and budgeted settings come only from the compilation
+            raise InvalidContext(f"Settings may not add or override compiled content: {sorted(blocked)}")
+        if compilation.digest != content_digest(compilation.messages, compilation.tools):
+            raise InvalidContext("Compilation was modified after compile; recompile so the budget holds")
         body = self.format(deepcopy(compilation.messages), deepcopy(compilation.tools))
         return {**extra, "model": model, self.max_tokens_key: max_output_tokens, **body}
 
@@ -111,23 +146,22 @@ class OpenAIChat(_Base):
     """OpenAI Chat Completions: ``POST /v1/chat/completions``."""
     name = "openai-chat"
     max_tokens_key = "max_completion_tokens"
+    reserved = _Base.reserved | {"functions", "max_tokens"}
+
+    @staticmethod
+    def _convert(name, description, schema, strict):
+        fn = {"name": name}
+        if description is not None:
+            fn["description"] = description
+        if schema is not None:
+            fn["parameters"] = schema
+        if strict is not None:
+            fn["strict"] = strict
+        return {"type": "function", "function": fn}
 
     def format(self, messages, tools):
-        out = []
-        for tool in tools:
-            if "type" in tool and (tool["type"] != "function" or isinstance(tool.get("function"), dict)):
-                out.append(tool)  # already native (nested function or other typed tool)
-                continue
-            name, description, schema, strict = _tool_parts(tool)
-            fn = {"name": name}
-            if description is not None:
-                fn["description"] = description
-            if schema is not None:
-                fn["parameters"] = schema
-            if strict is not None:
-                fn["strict"] = strict
-            out.append({"type": "function", "function": fn})
-        _unique_names(out)
+        out = _format_tools(tools, lambda t: t.get("type") == "function" and isinstance(t.get("function"), dict),
+                            self._convert, server_tools=False)
         body = {"messages": messages}
         if out:  # the API rejects an empty tools array
             body["tools"] = out
@@ -141,21 +175,20 @@ class OpenAIResponses(_Base):
     """OpenAI Responses API: ``POST /v1/responses``."""
     name = "openai-responses"
     max_tokens_key = "max_output_tokens"
+    reserved = _Base.reserved | {"instructions", "previous_response_id", "conversation", "prompt"}
+
+    @staticmethod
+    def _convert(name, description, schema, strict):
+        t = {"type": "function", "name": name}
+        if description is not None:
+            t["description"] = description
+        t["parameters"] = schema if schema is not None else {"type": "object", "properties": {}}
+        t["strict"] = bool(strict)  # explicit: never inherit a provider default
+        return t
 
     def format(self, messages, tools):
-        out = []
-        for tool in tools:
-            if "type" in tool and not isinstance(tool.get("function"), dict):
-                out.append(tool)  # already native (flat function or built-in tool)
-                continue
-            name, description, schema, strict = _tool_parts(tool)
-            t = {"type": "function", "name": name}
-            if description is not None:
-                t["description"] = description
-            t["parameters"] = schema if schema is not None else {"type": "object", "properties": {}}
-            t["strict"] = bool(strict)  # explicit: never inherit a provider default
-            out.append(t)
-        _unique_names(out)
+        out = _format_tools(tools, lambda t: t.get("type") == "function" and "function" not in t,
+                            self._convert, server_tools=False)
         body = {"input": messages}
         if out:
             body["tools"] = out
@@ -168,28 +201,32 @@ class OpenAIResponses(_Base):
 class AnthropicMessages(_Base):
     """Anthropic Messages API: ``POST /v1/messages``."""
     name = "anthropic-messages"
+    reserved = _Base.reserved | {"mcp_servers"}
+
+    @staticmethod
+    def _convert(name, description, schema, strict):
+        t = {"name": name}
+        if description is not None:
+            t["description"] = description
+        t["input_schema"] = schema if schema is not None else {"type": "object", "properties": {}}
+        if strict is not None:
+            t["strict"] = strict
+        return t
 
     def format(self, messages, tools):
-        out = []
-        for tool in tools:
-            if "input_schema" in tool or tool.get("type") not in (None, "function", "custom"):
-                out.append(tool)  # native custom or server tool
-                continue
-            name, description, schema, strict = _tool_parts(tool)
-            t = {"name": name}
-            if description is not None:
-                t["description"] = description
-            t["input_schema"] = schema if schema is not None else {"type": "object", "properties": {}}
-            if strict is not None:
-                t["strict"] = strict
-            out.append(t)
-        _unique_names(out)
+        out = _format_tools(tools, lambda t: "input_schema" in t and t.get("type") in (None, "custom"),
+                            self._convert, server_tools=True)
+        # The API rejects empty or whitespace-only text blocks. An empty system string
+        # carries nothing and is omitted; any other blank block fails closed.
+        for m in messages:
+            if not m["content"].strip() and (m["role"] == "user" or m["content"]):
+                raise InvalidContext(f"Anthropic rejects blank {m['role']} text blocks")
         # Each instruction stays its own system block; data and query stay user-role.
-        body = {
-            "system": [{"type": "text", "text": m["content"]} for m in messages if m["role"] == "system"],
-            "messages": [{"role": "user", "content": [
-                {"type": "text", "text": m["content"]} for m in messages if m["role"] == "user"]}],
-        }
+        body = {"messages": [{"role": "user", "content": [
+            {"type": "text", "text": m["content"]} for m in messages if m["role"] == "user"]}]}
+        system = [{"type": "text", "text": m["content"]} for m in messages if m["role"] == "system" and m["content"]]
+        if system:
+            body["system"] = system
         if out:
             body["tools"] = out
         return body
@@ -234,6 +271,8 @@ def from_mcp_tools(tools: list[dict[str, Any]] | dict[str, Any], *, server: str 
     content. Item ID is ``server/name`` when ``server`` is given, else ``name``;
     the provider-facing tool name is always the unchanged MCP name.
     """
+    if isinstance(required, str) or not isinstance(required, (list, tuple, set, frozenset)):
+        raise InvalidContext("required must be a list of tool names")
     if isinstance(tools, dict):
         tools = tools.get("tools")
     if not isinstance(tools, list):

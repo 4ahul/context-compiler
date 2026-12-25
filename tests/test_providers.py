@@ -1,6 +1,9 @@
 import contextlib
 import io
 import json
+import pathlib
+import sys
+import types
 import unittest
 from unittest import mock
 
@@ -192,6 +195,12 @@ class MCPTests(unittest.TestCase):
         tool = AnthropicMessages().format([], [result[0].content])["tools"][0]
         self.assertEqual(tool["name"], "validate_credits")
 
+    def test_required_must_be_a_list_not_a_string(self):
+        tools = [{"name": "a", "inputSchema": {}}, {"name": "b", "inputSchema": {}}, {"name": "ab", "inputSchema": {}}]
+        with self.assertRaises(InvalidContext):
+            from_mcp_tools(tools, required="ab")
+        self.assertEqual([i.required for i in from_mcp_tools(tools, required=["ab"])], [False, False, True])
+
     def test_invalid_mcp_input(self):
         for bad in ([{"name": "x"}], [{"inputSchema": {}}], {"no": "tools"}, "x"):
             with self.subTest(bad=bad), self.assertRaises(InvalidContext):
@@ -236,11 +245,51 @@ class ShadowTests(unittest.TestCase):
                    items=[ContextItem("x", "document", "a", depends_on=("missing",))])
 
 
+class AnthropicBlankBlockTests(unittest.TestCase):
+    def test_empty_system_prompt_omitted_but_blank_content_fails_closed(self):
+        adapter = AnthropicMessages()
+        body = adapter.format([{"role": "system", "content": ""}, {"role": "user", "content": "q"}], [])
+        self.assertNotIn("system", body)
+        for messages in ([{"role": "system", "content": "  "}, {"role": "user", "content": "q"}],
+                         [{"role": "system", "content": "s"}, {"role": "user", "content": ""}],
+                         [{"role": "user", "content": "\n\t"}]):
+            with self.subTest(messages=messages), self.assertRaises(InvalidContext):
+                adapter.format(messages, [])
+
+
+class RelevanceTests(unittest.TestCase):
+    def test_json_keywords_do_not_count_and_shape_does_not_matter(self):
+        weather = {"type": "function", "function": {"name": "weather", "description": "Forecast",
+                   "parameters": {"type": "object", "properties": {"city": {"type": "string"}},
+                                  "required": ["city"]}}}
+        refund = {"name": "refund", "description": "Refund a payment", "inputSchema": {"type": "object"}}
+        result = Compiler().compile(system_prompt="s", query="Which function is required to refund?",
+                                    items=[ContextItem("weather", "tool", weather), ContextItem("refund", "tool", refund)],
+                                    token_budget=10000)
+        scores = {d.id: d.relevance for d in result.decisions}
+        self.assertEqual(scores["weather"], 0)
+        self.assertGreater(scores["refund"], 0)
+        shapes = [SHAPES["openai"], SHAPES["responses"], SHAPES["anthropic"], SHAPES["mcp"]]
+        scored = {Compiler().compile(system_prompt="s", query="validate user_id", token_budget=10000,
+                                     items=[ContextItem("t", "tool", shape)]).decisions[0].relevance for shape in shapes}
+        self.assertEqual(len(scored), 1)
+
+    def test_tiktoken_counter_reports_model_name(self):
+        fake = types.SimpleNamespace(encoding_for_model=lambda model: types.SimpleNamespace(
+            encode_ordinary=lambda text: text.split()))
+        with mock.patch.dict(sys.modules, {"tiktoken": fake}):
+            from contextcompiler import tiktoken_counter
+            counter = tiktoken_counter("gpt-test")
+        result = Compiler(counter=counter).compile(system_prompt="s", query="q", token_budget=100)
+        self.assertEqual(result.counter_name, "tiktoken:gpt-test")
+
+
 class CLITests(unittest.TestCase):
     def test_provider_flag_emits_provider_body(self):
         from contextcompiler import cli
         out = io.StringIO()
-        with mock.patch("sys.argv", ["cc", "examples/billing.json", "--provider", "anthropic-messages"]), \
+        manifest = pathlib.Path(__file__).resolve().parents[1] / "examples" / "billing.json"
+        with mock.patch("sys.argv", ["cc", str(manifest), "--provider", "anthropic-messages"]), \
                 contextlib.redirect_stdout(out):
             self.assertEqual(cli.main(), 0)
         data = json.loads(out.getvalue())
