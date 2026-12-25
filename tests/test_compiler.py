@@ -89,6 +89,19 @@ class CompilerTests(unittest.TestCase):
         self.assertEqual(result.selected_tokens, len(json.dumps(result.as_payload(), ensure_ascii=False,
                                                                 separators=(",", ":"), sort_keys=True)))
 
+    def test_stopwords_do_not_make_items_relevant(self):
+        items = [ContextItem("travel", "document", "Book a flight to the city and an hotel."),
+                 ContextItem("credits", "document", "Credits are validated before a build.")]
+        result = self.compile(items, query="How do I validate the credits for an app?")
+        scores = {d.id: d.relevance for d in result.decisions}
+        self.assertEqual(scores["travel"], 0)
+        self.assertGreater(scores["credits"], 0)
+        self.assertEqual([d.id for d in result.decisions if d.included], ["credits"])
+
+    def test_stopword_only_query_still_scores(self):
+        result = self.compile([ContextItem("x", "document", "what is this")], query="what is this")
+        self.assertGreater(result.decisions[0].relevance, 0)
+
     def test_invalid_counter_fails(self):
         with self.assertRaises(InvalidContext):
             Compiler(counter=lambda _: -1).compile(system_prompt="x", query="y", token_budget=100)
