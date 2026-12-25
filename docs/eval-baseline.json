@@ -1,0 +1,96 @@
+{
+  "ranker": "0.2.2 lexical overlap (pre-registered baseline)",
+  "note": "Synthetic corpus; latency is machine-dependent.",
+  "dev": {
+    "split": "dev",
+    "tasks": 76,
+    "candidate_items": 165,
+    "full_context_mean_tokens": 18417,
+    "ranking": {
+      "recall@1": 0.3476,
+      "recall@3": 0.5022,
+      "recall@5": 0.5647,
+      "recall@10": 0.7007,
+      "complete@1": 0.25,
+      "complete@3": 0.4211,
+      "complete@5": 0.4868,
+      "complete@10": 0.6184,
+      "mrr": 0.5466
+    },
+    "budgets": {
+      "5% of full (920 tokens)": {
+        "recall": 0.6107,
+        "complete": 0.5263,
+        "mean_tokens": 874,
+        "p50_ms": 4.33,
+        "p95_ms": 5.46
+      },
+      "10% of full (1840 tokens)": {
+        "recall": 0.7445,
+        "complete": 0.6842,
+        "mean_tokens": 1603,
+        "p50_ms": 4.39,
+        "p95_ms": 6.22
+      },
+      "25% of full (4600 tokens)": {
+        "recall": 0.818,
+        "complete": 0.7632,
+        "mean_tokens": 2793,
+        "p50_ms": 4.04,
+        "p95_ms": 7.44
+      }
+    },
+    "recall@5_by_style": {
+      "direct": 0.9524,
+      "morphology": 0.3333,
+      "multi_step": 0.3782,
+      "paraphrase": 0.4667
+    }
+  },
+  "test": {
+    "split": "test",
+    "tasks": 84,
+    "candidate_items": 165,
+    "full_context_mean_tokens": 18417,
+    "ranking": {
+      "recall@1": 0.4306,
+      "recall@3": 0.5575,
+      "recall@5": 0.6151,
+      "recall@10": 0.7004,
+      "complete@1": 0.3452,
+      "complete@3": 0.4881,
+      "complete@5": 0.5357,
+      "complete@10": 0.619,
+      "mrr": 0.6129
+    },
+    "budgets": {
+      "5% of full (920 tokens)": {
+        "recall": 0.6548,
+        "complete": 0.5714,
+        "mean_tokens": 858,
+        "p50_ms": 4.39,
+        "p95_ms": 5.21
+      },
+      "10% of full (1840 tokens)": {
+        "recall": 0.7659,
+        "complete": 0.6905,
+        "mean_tokens": 1619,
+        "p50_ms": 4.53,
+        "p95_ms": 5.83
+      },
+      "25% of full (4600 tokens)": {
+        "recall": 0.8135,
+        "complete": 0.7381,
+        "mean_tokens": 2953,
+        "p50_ms": 4.08,
+        "p95_ms": 6.4
+      }
+    },
+    "recall@5_by_style": {
+      "direct": 0.963,
+      "morphology": 0.5,
+      "multi_step": 0.4697,
+      "paraphrase": 0.4265
+    }
+  }
+}

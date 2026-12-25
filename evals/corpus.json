@@ -1,0 +1,5053 @@
+{
+  "description": "Synthetic tool/document selection corpus. All data invented; no real people, companies' internal data, or credentials.",
+  "tools": [
+    {
+      "name": "create_issue",
+      "description": "Create a new issue in a repository. The body supports Markdown; labels and assignees must already exist in the repository.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "type": "string",
+            "description": "Repository owner (user or organization)."
+          },
+          "repo": {
+            "type": "string",
+            "description": "Repository name without the owner prefix."
+          },
+          "title": {
+            "type": "string",
+            "description": "Issue title."
+          },
+          "body": {
+            "type": "string",
+            "description": "Issue body in Markdown."
+          },
+          "labels": {
+            "type": "array",
+            "description": "Label names to apply.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "assignees": {
+            "type": "array",
+            "description": "Usernames to assign.",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "owner",
+          "repo",
+          "title"
+        ]
+      }
+    },
+    {
+      "name": "list_issues",
+      "description": "List issues in a repository, filtered by state, labels, assignee or last update time. Results are paginated and sorted newest first; pull requests are excluded.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "type": "string",
+            "description": "Repository owner (user or organization)."
+          },
+          "repo": {
+            "type": "string",
+            "description": "Repository name without the owner prefix."
+          },
+          "state": {
+            "type": "string",
+            "description": "Issue state to filter by.",
+            "enum": [
+              "open",
+              "closed",
+              "all"
+            ]
+          },
+          "labels": {
+            "type": "array",
+            "description": "Only return issues that have all of these labels.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "assignee": {
+            "type": "string",
+            "description": "Username, 'none' or '*'."
+          },
+          "since": {
+            "type": "string",
+            "description": "Only issues updated at or after this ISO 8601 timestamp."
+          },
+          "per_page": {
+            "type": "integer",
+            "description": "Results per page (max 100)."
+          }
+        },
+        "required": [
+          "owner",
+          "repo"
+        ]
+      }
+    },
+    {
+      "name": "get_issue",
+      "description": "Get a single issue by number, including its body, labels, assignees, milestone, state and comment count.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "type": "string",
+            "description": "Repository owner (user or organization)."
+          },
+          "repo": {
+            "type": "string",
+            "description": "Repository name without the owner prefix."
+          },
+          "issue_number": {
+            "type": "integer",
+            "description": "The issue number."
+          }
+        },
+        "required": [
+          "owner",
+          "repo",
+          "issue_number"
+        ]
+      }
+    },
+    {
+      "name": "update_issue",
+      "description": "Edit an existing issue. Can change the title, body, labels, assignees or milestone, and set state to 'closed' or 'open' to close or reopen it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "type": "string",
+            "description": "Repository owner (user or organization)."
+          },
+          "repo": {
+            "type": "string",
+            "description": "Repository name without the owner prefix."
+          },
+          "issue_number": {
+            "type": "integer",
+            "description": "The issue number."
+          },
+          "title": {
+            "type": "string",
+            "description": "New title."
+          },
+          "body": {
+            "type": "string",
+            "description": "New body in Markdown."
+          },
+          "state": {
+            "type": "string",
+            "description": "New state.",
+            "enum": [
+              "open",
+              "closed"
+            ]
+          },
+          "state_reason": {
+            "type": "string",
+            "description": "Reason when closing.",
+            "enum": [
+              "completed",
+              "not_planned"
+            ]
+          },
+          "labels": {
+            "type": "array",
+            "description": "Replaces the full set of labels.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "assignees": {
+            "type": "array",
+            "description": "Replaces the full set of assignees.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "milestone": {
+            "type": "integer",
+            "description": "Milestone number, or null to clear."
+          }
+        },
+        "required": [
+          "owner",
+          "repo",
+          "issue_number"
+        ]
+      }
+    },
+    {
+      "name": "add_issue_comment",
+      "description": "Add a comment to an issue or pull request. Comments support Markdown and @-mentions.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "type": "string",
+            "description": "Repository owner (user or organization)."
+          },
+          "repo": {
+            "type": "string",
+            "description": "Repository name without the owner prefix."
+          },
+          "issue_number": {
+            "type": "integer",
+            "description": "Issue or pull request number."
+          },
+          "body": {
+            "type": "string",
+            "description": "Comment text in Markdown."
+          }
+        },
+        "required": [
+          "owner",
+          "repo",
+          "issue_number",
+          "body"
+        ]
+      }
+    },
+    {
+      "name": "create_pull_request",
+      "description": "Create a pull request proposing to merge a head branch into a base branch. Can be opened as a draft.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "type": "string",
+            "description": "Repository owner (user or organization)."
+          },
+          "repo": {
+            "type": "string",
+            "description": "Repository name without the owner prefix."
+          },
+          "title": {
+            "type": "string",
+            "description": "Pull request title."
+          },
+          "head": {
+            "type": "string",
+            "description": "Branch that contains the changes."
+          },
+          "base": {
+            "type": "string",
+            "description": "Branch to merge into, e.g. main."
+          },
+          "body": {
+            "type": "string",
+            "description": "Description in Markdown."
+          },
+          "draft": {
+            "type": "boolean",
+            "description": "Open as a draft pull request."
+          }
+        },
+        "required": [
+          "owner",
+          "repo",
+          "title",
+          "head",
+          "base"
+        ]
+      }
+    },
+    {
+      "name": "list_pull_requests",
+      "description": "List pull requests in a repository, filtered by state, base branch or head branch, and sorted by created, updated or popularity.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "type": "string",
+            "description": "Repository owner (user or organization)."
+          },
+          "repo": {
+            "type": "string",
+            "description": "Repository name without the owner prefix."
+          },
+          "state": {
+            "type": "string",
+            "description": "Pull request state.",
+            "enum": [
+              "open",
+              "closed",
+              "all"
+            ]
+          },
+          "base": {
+            "type": "string",
+            "description": "Filter by base branch."
+          },
+          "head": {
+            "type": "string",
+            "description": "Filter by head branch, as user:ref-name."
+          },
+          "sort": {
+            "type": "string",
+            "description": "Sort field.",
+            "enum": [
+              "created",
+              "updated",
+              "popularity"
+            ]
+          }
+        },
+        "required": [
+          "owner",
+          "repo"
+        ]
+      }
+    },
+    {
+      "name": "merge_pull_request",
+      "description": "Merge an open pull request using the merge, squash or rebase method. Fails if required status checks or approving reviews are missing.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "type": "string",
+            "description": "Repository owner (user or organization)."
+          },
+          "repo": {
+            "type": "string",
+            "description": "Repository name without the owner prefix."
+          },
+          "pull_number": {
+            "type": "integer",
+            "description": "Pull request number."
+          },
+          "merge_method": {
+            "type": "string",
+            "description": "Merge method.",
+            "enum": [
+              "merge",
+              "squash",
+              "rebase"
+            ]
+          },
+          "commit_title": {
+            "type": "string",
+            "description": "Title for the merge commit."
+          }
+        },
+        "required": [
+          "owner",
+          "repo",
+          "pull_number"
+        ]
+      }
+    },
+    {
+      "name": "request_reviewers",
+      "description": "Request reviews on a pull request from specific users and/or teams. Requested reviewers are notified.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "type": "string",
+            "description": "Repository owner (user or organization)."
+          },
+          "repo": {
+            "type": "string",
+            "description": "Repository name without the owner prefix."
+          },
+          "pull_number": {
+            "type": "integer",
+            "description": "Pull request number."
+          },
+          "reviewers": {
+            "type": "array",
+            "description": "Usernames to request.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "team_reviewers": {
+            "type": "array",
+            "description": "Team slugs to request.",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "owner",
+          "repo",
+          "pull_number"
+        ]
+      }
+    },
+    {
+      "name": "get_file_contents",
+      "description": "Get the contents of a file or directory in a repository. Use ref to read from a specific branch, tag or commit SHA; defaults to the default branch.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "type": "string",
+            "description": "Repository owner (user or organization)."
+          },
+          "repo": {
+            "type": "string",
+            "description": "Repository name without the owner prefix."
+          },
+          "path": {
+            "type": "string",
+            "description": "Path to the file or directory."
+          },
+          "ref": {
+            "type": "string",
+            "description": "Branch, tag or commit SHA."
+          }
+        },
+        "required": [
+          "owner",
+          "repo",
+          "path"
+        ]
+      }
+    },
+    {
+      "name": "search_code",
+      "description": "Search for code across repositories using code search syntax. Supports qualifiers such as repo:, org:, language: and path:.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search query, e.g. 'fetchUser org:acme language:go'."
+          },
+          "per_page": {
+            "type": "integer",
+            "description": "Results per page (max 100)."
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "create_branch",
+      "description": "Create a new branch in a repository, starting from an existing branch or commit SHA.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "type": "string",
+            "description": "Repository owner (user or organization)."
+          },
+          "repo": {
+            "type": "string",
+            "description": "Repository name without the owner prefix."
+          },
+          "branch": {
+            "type": "string",
+            "description": "Name of the new branch."
+          },
+          "from_ref": {
+            "type": "string",
+            "description": "Source branch or SHA; defaults to the default branch."
+          }
+        },
+        "required": [
+          "owner",
+          "repo",
+          "branch"
+        ]
+      }
+    },
+    {
+      "name": "list_commits",
+      "description": "List commits on a branch, newest first. Filter by author, file path, or a since/until date range.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "type": "string",
+            "description": "Repository owner (user or organization)."
+          },
+          "repo": {
+            "type": "string",
+            "description": "Repository name without the owner prefix."
+          },
+          "sha": {
+            "type": "string",
+            "description": "Branch name or SHA to start listing from."
+          },
+          "path": {
+            "type": "string",
+            "description": "Only commits touching this path."
+          },
+          "author": {
+            "type": "string",
+            "description": "GitHub username or email."
+          },
+          "since": {
+            "type": "string",
+            "description": "ISO 8601 start date."
+          },
+          "until": {
+            "type": "string",
+            "description": "ISO 8601 end date."
+          }
+        },
+        "required": [
+          "owner",
+          "repo"
+        ]
+      }
+    },
+    {
+      "name": "create_release",
+      "description": "Create a release for a tag, creating the tag if it does not exist. Release notes can be written manually or auto-generated from merged pull requests.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "type": "string",
+            "description": "Repository owner (user or organization)."
+          },
+          "repo": {
+            "type": "string",
+            "description": "Repository name without the owner prefix."
+          },
+          "tag_name": {
+            "type": "string",
+            "description": "Tag for the release, e.g. v1.4.0."
+          },
+          "target_commitish": {
+            "type": "string",
+            "description": "Branch or SHA the tag is created from."
+          },
+          "name": {
+            "type": "string",
+            "description": "Release title."
+          },
+          "body": {
+            "type": "string",
+            "description": "Release notes in Markdown."
+          },
+          "generate_release_notes": {
+            "type": "boolean",
+            "description": "Auto-generate notes from merged pull requests."
+          },
+          "draft": {
+            "type": "boolean",
+            "description": "Create as an unpublished draft."
+          }
+        },
+        "required": [
+          "owner",
+          "repo",
+          "tag_name"
+        ]
+      }
+    },
+    {
+      "name": "slack_post_message",
+      "description": "Post a new message to a Slack channel. To send a direct message, pass a user ID or the user's email address as the channel.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "description": "Channel ID, #channel-name, user ID or user email (for a DM)."
+          },
+          "text": {
+            "type": "string",
+            "description": "Message text; supports Slack mrkdwn."
+          }
+        },
+        "required": [
+          "channel",
+          "text"
+        ]
+      }
+    },
+    {
+      "name": "slack_reply_to_thread",
+      "description": "Reply to a specific message thread in a channel.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "description": "Channel ID (e.g. C024BE91L) or #channel-name."
+          },
+          "thread_ts": {
+            "type": "string",
+            "description": "Timestamp of the parent message, e.g. 1712345678.000200."
+          },
+          "text": {
+            "type": "string",
+            "description": "Reply text."
+          },
+          "broadcast": {
+            "type": "boolean",
+            "description": "Also post the reply to the channel."
+          }
+        },
+        "required": [
+          "channel_id",
+          "thread_ts",
+          "text"
+        ]
+      }
+    },
+    {
+      "name": "slack_add_reaction",
+      "description": "Add an emoji reaction to a message.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "description": "Channel ID (e.g. C024BE91L) or #channel-name."
+          },
+          "timestamp": {
+            "type": "string",
+            "description": "Timestamp of the message to react to."
+          },
+          "reaction": {
+            "type": "string",
+            "description": "Emoji name without colons, e.g. thumbsup."
+          }
+        },
+        "required": [
+          "channel_id",
+          "timestamp",
+          "reaction"
+        ]
+      }
+    },
+    {
+      "name": "slack_list_channels",
+      "description": "List public channels in the workspace with member counts and topics. Supports cursor pagination.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "description": "Maximum channels to return (default 100)."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Pagination cursor from a previous call."
+          },
+          "exclude_archived": {
+            "type": "boolean",
+            "description": "Skip archived channels."
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "slack_get_channel_history",
+      "description": "Get recent messages from a channel, newest first. Thread replies are not included.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "description": "Channel ID (e.g. C024BE91L) or #channel-name."
+          },
+          "oldest": {
+            "type": "string",
+            "description": "Only messages after this Unix timestamp."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Number of messages to return."
+          }
+        },
+        "required": [
+          "channel_id"
+        ]
+      }
+    },
+    {
+      "name": "slack_get_thread_replies",
+      "description": "Get all replies in a message thread.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "description": "Channel ID (e.g. C024BE91L) or #channel-name."
+          },
+          "thread_ts": {
+            "type": "string",
+            "description": "Timestamp of the parent message."
+          }
+        },
+        "required": [
+          "channel_id",
+          "thread_ts"
+        ]
+      }
+    },
+    {
+      "name": "slack_search_messages",
+      "description": "Search messages across all channels and DMs the user can access. Supports modifiers like in:#channel, from:@user, before: and after:.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search query with optional modifiers."
+          },
+          "count": {
+            "type": "integer",
+            "description": "Number of results to return."
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "slack_schedule_message",
+      "description": "Schedule a message to be posted to a channel at a specified future time.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "description": "Channel ID (e.g. C024BE91L) or #channel-name."
+          },
+          "text": {
+            "type": "string",
+            "description": "Message text."
+          },
+          "post_at": {
+            "type": "integer",
+            "description": "Unix timestamp at which the message should be sent."
+          }
+        },
+        "required": [
+          "channel_id",
+          "text",
+          "post_at"
+        ]
+      }
+    },
+    {
+      "name": "slack_create_channel",
+      "description": "Create a new public or private channel. Names must be lowercase, without spaces or periods, and 80 characters or fewer.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Channel name."
+          },
+          "is_private": {
+            "type": "boolean",
+            "description": "Create a private channel."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "slack_set_channel_topic",
+      "description": "Set the topic shown in a channel's header.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "description": "Channel ID (e.g. C024BE91L) or #channel-name."
+          },
+          "topic": {
+            "type": "string",
+            "description": "New topic text."
+          }
+        },
+        "required": [
+          "channel_id",
+          "topic"
+        ]
+      }
+    },
+    {
+      "name": "slack_invite_to_channel",
+      "description": "Invite one or more users to a channel.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "description": "Channel ID (e.g. C024BE91L) or #channel-name."
+          },
+          "users": {
+            "type": "array",
+            "description": "User IDs or emails to invite.",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "channel_id",
+          "users"
+        ]
+      }
+    },
+    {
+      "name": "slack_get_user_profile",
+      "description": "Get a user's Slack profile: display name, title, status, email and local time zone.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "description": "Slack user ID, e.g. U07ABC123."
+          }
+        },
+        "required": [
+          "user_id"
+        ]
+      }
+    },
+    {
+      "name": "list_invoices",
+      "description": "List invoices, newest first. Filter by customer, status (draft, open, paid, uncollectible, void) or creation date range.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "customer": {
+            "type": "string",
+            "description": "Customer ID, e.g. cus_123."
+          },
+          "status": {
+            "type": "string",
+            "description": "Invoice status.",
+            "enum": [
+              "draft",
+              "open",
+              "paid",
+              "uncollectible",
+              "void"
+            ]
+          },
+          "created_gte": {
+            "type": "string",
+            "description": "Created on or after this date."
+          },
+          "created_lte": {
+            "type": "string",
+            "description": "Created on or before this date."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum results (1-100)."
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "get_invoice",
+      "description": "Retrieve an invoice by ID, including line items, amount due, amount paid, status and the associated charge.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "invoice_id": {
+            "type": "string",
+            "description": "Invoice ID, e.g. in_123."
+          }
+        },
+        "required": [
+          "invoice_id"
+        ]
+      }
+    },
+    {
+      "name": "create_invoice",
+      "description": "Create a draft invoice for a customer. Pending invoice items are added automatically, and the invoice stays editable until it is finalized.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "customer": {
+            "type": "string",
+            "description": "Customer ID."
+          },
+          "collection_method": {
+            "type": "string",
+            "description": "How the invoice is collected.",
+            "enum": [
+              "charge_automatically",
+              "send_invoice"
+            ]
+          },
+          "days_until_due": {
+            "type": "integer",
+            "description": "Days until due; only for send_invoice."
+          },
+          "description": {
+            "type": "string",
+            "description": "Memo shown on the invoice."
+          },
+          "line_items": {
+            "type": "array",
+            "description": "Line items as 'description:amount_in_cents' strings.",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "customer"
+        ]
+      }
+    },
+    {
+      "name": "finalize_invoice",
+      "description": "Finalize a draft invoice, assigning it a number and making it payable. Finalized invoices can no longer be edited.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "invoice_id": {
+            "type": "string",
+            "description": "Draft invoice ID."
+          },
+          "auto_advance": {
+            "type": "boolean",
+            "description": "Let automatic collection proceed after finalizing."
+          }
+        },
+        "required": [
+          "invoice_id"
+        ]
+      }
+    },
+    {
+      "name": "send_invoice",
+      "description": "Email a finalized invoice to the customer with a link to the hosted payment page. Only valid for invoices with collection_method=send_invoice.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "invoice_id": {
+            "type": "string",
+            "description": "Invoice ID."
+          }
+        },
+        "required": [
+          "invoice_id"
+        ]
+      }
+    },
+    {
+      "name": "void_invoice",
+      "description": "Void a finalized invoice that was issued by mistake. This cannot be undone and the invoice can no longer be paid; paid invoices cannot be voided.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "invoice_id": {
+            "type": "string",
+            "description": "Invoice ID."
+          }
+        },
+        "required": [
+          "invoice_id"
+        ]
+      }
+    },
+    {
+      "name": "refund_charge",
+      "description": "Refund a charge, fully or partially. The refunded amount is returned to the original payment method.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "charge_id": {
+            "type": "string",
+            "description": "Charge ID, e.g. ch_123."
+          },
+          "amount": {
+            "type": "integer",
+            "description": "Amount in cents; omit for a full refund."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Refund reason.",
+            "enum": [
+              "duplicate",
+              "fraudulent",
+              "requested_by_customer"
+            ]
+          }
+        },
+        "required": [
+          "charge_id"
+        ]
+      }
+    },
+    {
+      "name": "list_charges",
+      "description": "List charges, newest first, optionally filtered by customer, status or creation date.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "customer": {
+            "type": "string",
+            "description": "Customer ID."
+          },
+          "status": {
+            "type": "string",
+            "description": "Charge status.",
+            "enum": [
+              "succeeded",
+              "failed",
+              "pending"
+            ]
+          },
+          "created_gte": {
+            "type": "string",
+            "description": "Created on or after this date."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum results."
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "create_customer",
+      "description": "Create a billing customer object that holds payment methods, invoices and subscriptions.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Customer or company name."
+          },
+          "email": {
+            "type": "string",
+            "description": "Billing email address."
+          },
+          "address": {
+            "type": "string",
+            "description": "Billing address."
+          },
+          "tax_id": {
+            "type": "string",
+            "description": "VAT or tax ID."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "get_customer",
+      "description": "Retrieve a billing customer by ID, including default payment method, account balance and active subscriptions.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "description": "Customer ID."
+          }
+        },
+        "required": [
+          "customer_id"
+        ]
+      }
+    },
+    {
+      "name": "update_subscription",
+      "description": "Update a subscription's price, quantity or billing cycle anchor, or apply a coupon. Changes are prorated by default.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subscription_id": {
+            "type": "string",
+            "description": "Subscription ID, e.g. sub_123."
+          },
+          "price_id": {
+            "type": "string",
+            "description": "New price ID."
+          },
+          "quantity": {
+            "type": "integer",
+            "description": "New quantity."
+          },
+          "coupon": {
+            "type": "string",
+            "description": "Coupon ID to apply."
+          },
+          "proration_behavior": {
+            "type": "string",
+            "description": "Proration handling.",
+            "enum": [
+              "create_prorations",
+              "none",
+              "always_invoice"
+            ]
+          }
+        },
+        "required": [
+          "subscription_id"
+        ]
+      }
+    },
+    {
+      "name": "cancel_subscription",
+      "description": "Cancel a subscription immediately or at the end of the current billing period. Immediate cancellation stops future invoices but does not refund past charges.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subscription_id": {
+            "type": "string",
+            "description": "Subscription ID."
+          },
+          "at_period_end": {
+            "type": "boolean",
+            "description": "Cancel at the end of the current period instead of now."
+          },
+          "cancellation_reason": {
+            "type": "string",
+            "description": "Free-text reason for reporting."
+          }
+        },
+        "required": [
+          "subscription_id"
+        ]
+      }
+    },
+    {
+      "name": "create_payment_link",
+      "description": "Create a shareable link to a hosted checkout page for one or more prices. Anyone with the link can pay.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "price_ids": {
+            "type": "array",
+            "description": "Price IDs to include.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "quantity": {
+            "type": "integer",
+            "description": "Default quantity per price."
+          },
+          "allow_promotion_codes": {
+            "type": "boolean",
+            "description": "Let buyers enter promotion codes."
+          }
+        },
+        "required": [
+          "price_ids"
+        ]
+      }
+    },
+    {
+      "name": "create_coupon",
+      "description": "Create a coupon defining a percentage or fixed-amount discount and how long it applies: once, repeating for N months, or forever.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "percent_off": {
+            "type": "number",
+            "description": "Percentage discount."
+          },
+          "amount_off": {
+            "type": "integer",
+            "description": "Fixed discount in cents."
+          },
+          "duration": {
+            "type": "string",
+            "description": "How long the discount applies.",
+            "enum": [
+              "once",
+              "repeating",
+              "forever"
+            ]
+          },
+          "duration_in_months": {
+            "type": "integer",
+            "description": "Months, when duration is repeating."
+          },
+          "name": {
+            "type": "string",
+            "description": "Name shown to customers."
+          }
+        },
+        "required": [
+          "duration"
+        ]
+      }
+    },
+    {
+      "name": "list_disputes",
+      "description": "List disputes (chargebacks) raised by cardholders, with status, amount, reason and evidence due date.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Dispute status.",
+            "enum": [
+              "needs_response",
+              "under_review",
+              "won",
+              "lost"
+            ]
+          },
+          "charge": {
+            "type": "string",
+            "description": "Only disputes for this charge."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum results."
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "listCalendars",
+      "description": "List the calendars on the user's calendar list, including shared and resource calendars.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "minAccessRole": {
+            "type": "string",
+            "description": "Minimum access role.",
+            "enum": [
+              "reader",
+              "writer",
+              "owner"
+            ]
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "listEvents",
+      "description": "List events on a calendar between timeMin and timeMax. Recurring events are expanded into individual instances.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "calendarId": {
+            "type": "string",
+            "description": "Calendar ID; use 'primary' for the user's main calendar."
+          },
+          "timeMin": {
+            "type": "string",
+            "description": "RFC 3339 lower bound."
+          },
+          "timeMax": {
+            "type": "string",
+            "description": "RFC 3339 upper bound."
+          },
+          "q": {
+            "type": "string",
+            "description": "Free-text search within event fields."
+          }
+        },
+        "required": [
+          "timeMin",
+          "timeMax"
+        ]
+      }
+    },
+    {
+      "name": "createEvent",
+      "description": "Create a new event on a calendar. Supports attendees, location, recurrence rules, reminders and an auto-generated video conference link.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "calendarId": {
+            "type": "string",
+            "description": "Calendar ID; defaults to 'primary'."
+          },
+          "summary": {
+            "type": "string",
+            "description": "Event title."
+          },
+          "start": {
+            "type": "string",
+            "description": "RFC 3339 start time."
+          },
+          "end": {
+            "type": "string",
+            "description": "RFC 3339 end time."
+          },
+          "attendees": {
+            "type": "array",
+            "description": "Attendee email addresses.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": {
+            "type": "string",
+            "description": "Event description."
+          },
+          "location": {
+            "type": "string",
+            "description": "Location or room."
+          },
+          "recurrence": {
+            "type": "string",
+            "description": "RRULE string for repeating events."
+          },
+          "addConference": {
+            "type": "boolean",
+            "description": "Attach a video conference link."
+          }
+        },
+        "required": [
+          "summary",
+          "start",
+          "end"
+        ]
+      }
+    },
+    {
+      "name": "updateEvent",
+      "description": "Update an existing event. Only the fields provided are changed; attendees are notified when the time or location changes.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "calendarId": {
+            "type": "string",
+            "description": "Calendar ID."
+          },
+          "eventId": {
+            "type": "string",
+            "description": "Event ID."
+          },
+          "summary": {
+            "type": "string",
+            "description": "New title."
+          },
+          "start": {
+            "type": "string",
+            "description": "New start time."
+          },
+          "end": {
+            "type": "string",
+            "description": "New end time."
+          },
+          "attendees": {
+            "type": "array",
+            "description": "Full attendee list.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "location": {
+            "type": "string",
+            "description": "New location."
+          },
+          "description": {
+            "type": "string",
+            "description": "New description."
+          },
+          "sendUpdates": {
+            "type": "string",
+            "description": "Who to notify.",
+            "enum": [
+              "all",
+              "externalOnly",
+              "none"
+            ]
+          }
+        },
+        "required": [
+          "eventId"
+        ]
+      }
+    },
+    {
+      "name": "deleteEvent",
+      "description": "Delete an event. For recurring events, delete a single instance or the whole series.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "calendarId": {
+            "type": "string",
+            "description": "Calendar ID."
+          },
+          "eventId": {
+            "type": "string",
+            "description": "Event or instance ID."
+          },
+          "sendUpdates": {
+            "type": "string",
+            "description": "Who to notify.",
+            "enum": [
+              "all",
+              "externalOnly",
+              "none"
+            ]
+          }
+        },
+        "required": [
+          "eventId"
+        ]
+      }
+    },
+    {
+      "name": "getFreeBusy",
+      "description": "Return busy time blocks for a set of people or calendars over a time range, for finding slots when everyone is available.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "Calendar IDs or attendee emails.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "timeMin": {
+            "type": "string",
+            "description": "RFC 3339 start of range."
+          },
+          "timeMax": {
+            "type": "string",
+            "description": "RFC 3339 end of range."
+          }
+        },
+        "required": [
+          "items",
+          "timeMin",
+          "timeMax"
+        ]
+      }
+    },
+    {
+      "name": "respondToEvent",
+      "description": "Set the user's RSVP on an event invitation to accepted, declined or tentative, optionally with a note to the organizer.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "description": "Event ID."
+          },
+          "response": {
+            "type": "string",
+            "description": "RSVP status.",
+            "enum": [
+              "accepted",
+              "declined",
+              "tentative"
+            ]
+          },
+          "comment": {
+            "type": "string",
+            "description": "Note to the organizer."
+          }
+        },
+        "required": [
+          "eventId",
+          "response"
+        ]
+      }
+    },
+    {
+      "name": "send_email",
+      "description": "Send an email immediately. Supports to, cc and bcc recipients, plain-text or HTML body, and attachments referenced by file ID.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "array",
+            "description": "Recipient addresses.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "cc": {
+            "type": "array",
+            "description": "Cc addresses.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "bcc": {
+            "type": "array",
+            "description": "Bcc addresses.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "subject": {
+            "type": "string",
+            "description": "Subject line."
+          },
+          "body": {
+            "type": "string",
+            "description": "Message body."
+          },
+          "attachment_file_ids": {
+            "type": "array",
+            "description": "Cloud storage file IDs to attach.",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "to",
+          "subject",
+          "body"
+        ]
+      }
+    },
+    {
+      "name": "create_draft",
+      "description": "Save an email as a draft without sending it. Drafts can be edited and sent later from the mail client.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "array",
+            "description": "Recipient addresses.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "cc": {
+            "type": "array",
+            "description": "Cc addresses.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "subject": {
+            "type": "string",
+            "description": "Subject line."
+          },
+          "body": {
+            "type": "string",
+            "description": "Message body."
+          }
+        },
+        "required": [
+          "body"
+        ]
+      }
+    },
+    {
+      "name": "search_emails",
+      "description": "Search the mailbox with query operators such as from:, to:, subject:, has:attachment, label:, in:anywhere and newer_than:. Returns message IDs and snippets.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search query."
+          },
+          "max_results": {
+            "type": "integer",
+            "description": "Maximum messages to return."
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "read_email",
+      "description": "Get the full content of a message by ID: headers, plain-text and HTML body, and attachment metadata.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "description": "Message ID."
+          }
+        },
+        "required": [
+          "message_id"
+        ]
+      }
+    },
+    {
+      "name": "reply_to_email",
+      "description": "Reply to a message, keeping it in the same thread. Set reply_all to include all original recipients.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "description": "ID of the message being replied to."
+          },
+          "body": {
+            "type": "string",
+            "description": "Reply body."
+          },
+          "reply_all": {
+            "type": "boolean",
+            "description": "Reply to all recipients."
+          }
+        },
+        "required": [
+          "message_id",
+          "body"
+        ]
+      }
+    },
+    {
+      "name": "forward_email",
+      "description": "Forward a message to new recipients, optionally with a note above the original. Set as_attachment to forward the original as an .eml file.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "description": "Message ID."
+          },
+          "to": {
+            "type": "array",
+            "description": "Recipient addresses.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "note": {
+            "type": "string",
+            "description": "Text added above the forwarded message."
+          },
+          "as_attachment": {
+            "type": "boolean",
+            "description": "Attach the original message instead of inlining it."
+          }
+        },
+        "required": [
+          "message_id",
+          "to"
+        ]
+      }
+    },
+    {
+      "name": "modify_email_labels",
+      "description": "Add or remove labels on a message. Removing the INBOX label archives it, adding TRASH moves it to the trash, and adding or removing UNREAD changes read state.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "description": "Message ID."
+          },
+          "add_labels": {
+            "type": "array",
+            "description": "Labels to add.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "remove_labels": {
+            "type": "array",
+            "description": "Labels to remove.",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "message_id"
+        ]
+      }
+    },
+    {
+      "name": "create_email_filter",
+      "description": "Create a filter that acts on incoming mail matching criteria, e.g. skip the inbox, apply a label, forward, or mark as read.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "Sender address or domain to match."
+          },
+          "subject": {
+            "type": "string",
+            "description": "Subject text to match."
+          },
+          "has_words": {
+            "type": "string",
+            "description": "Words the message must contain."
+          },
+          "add_labels": {
+            "type": "array",
+            "description": "Labels to apply.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "skip_inbox": {
+            "type": "boolean",
+            "description": "Archive matching mail on arrival."
+          },
+          "forward_to": {
+            "type": "string",
+            "description": "Verified forwarding address."
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "upload-file",
+      "description": "Upload a file to cloud storage. Places it in the given folder, or in the root of My Drive when no folder is specified.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "local_path": {
+            "type": "string",
+            "description": "Path or URL of the content to upload."
+          },
+          "name": {
+            "type": "string",
+            "description": "File name to use."
+          },
+          "parent_folder_id": {
+            "type": "string",
+            "description": "Destination folder ID."
+          },
+          "mime_type": {
+            "type": "string",
+            "description": "MIME type; detected automatically if omitted."
+          }
+        },
+        "required": [
+          "local_path"
+        ]
+      }
+    },
+    {
+      "name": "download-file",
+      "description": "Download a file's content by ID. Native documents and spreadsheets are exported to the requested format (pdf, docx, xlsx or csv).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file_id": {
+            "type": "string",
+            "description": "File ID."
+          },
+          "export_format": {
+            "type": "string",
+            "description": "Export format for native documents.",
+            "enum": [
+              "pdf",
+              "docx",
+              "xlsx",
+              "csv"
+            ]
+          }
+        },
+        "required": [
+          "file_id"
+        ]
+      }
+    },
+    {
+      "name": "search-files",
+      "description": "Search files and folders by name, full text, owner, MIME type or modified date. Trashed items are excluded unless include_trashed is true.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Name or full-text query."
+          },
+          "owner": {
+            "type": "string",
+            "description": "Owner email."
+          },
+          "mime_type": {
+            "type": "string",
+            "description": "MIME type filter."
+          },
+          "modified_after": {
+            "type": "string",
+            "description": "ISO 8601 date."
+          },
+          "include_trashed": {
+            "type": "boolean",
+            "description": "Include items in the trash."
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "share-file",
+      "description": "Grant a user, group, domain or anyone with the link access to a file or folder as viewer, commenter or editor. Sends a notification email unless disabled.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file_id": {
+            "type": "string",
+            "description": "File or folder ID."
+          },
+          "email": {
+            "type": "string",
+            "description": "User or group email; omit for type 'anyone'."
+          },
+          "role": {
+            "type": "string",
+            "description": "Access level.",
+            "enum": [
+              "viewer",
+              "commenter",
+              "editor"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "description": "Grantee type.",
+            "enum": [
+              "user",
+              "group",
+              "domain",
+              "anyone"
+            ]
+          },
+          "notify": {
+            "type": "boolean",
+            "description": "Send a notification email."
+          },
+          "expiration_time": {
+            "type": "string",
+            "description": "When access expires (RFC 3339)."
+          }
+        },
+        "required": [
+          "file_id",
+          "role",
+          "type"
+        ]
+      }
+    },
+    {
+      "name": "create-folder",
+      "description": "Create a folder, optionally inside a parent folder or shared drive.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Folder name."
+          },
+          "parent_folder_id": {
+            "type": "string",
+            "description": "Parent folder ID."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "move-file",
+      "description": "Move a file or folder to a different parent folder. Accepts a destination folder ID or a path such as /Clients/Acme/Contracts.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file_id": {
+            "type": "string",
+            "description": "File or folder ID."
+          },
+          "destination": {
+            "type": "string",
+            "description": "Destination folder ID or path."
+          }
+        },
+        "required": [
+          "file_id",
+          "destination"
+        ]
+      }
+    },
+    {
+      "name": "delete-file",
+      "description": "Move a file or folder to the trash. Trashed items are permanently deleted after 30 days.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file_id": {
+            "type": "string",
+            "description": "File or folder ID."
+          }
+        },
+        "required": [
+          "file_id"
+        ]
+      }
+    },
+    {
+      "name": "get-file-permissions",
+      "description": "List everyone who has access to a file or folder, with their role, grantee type and expiration.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file_id": {
+            "type": "string",
+            "description": "File or folder ID."
+          }
+        },
+        "required": [
+          "file_id"
+        ]
+      }
+    },
+    {
+      "name": "restore-file",
+      "description": "Restore a file or folder from the trash to its original location.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file_id": {
+            "type": "string",
+            "description": "File or folder ID."
+          }
+        },
+        "required": [
+          "file_id"
+        ]
+      }
+    },
+    {
+      "name": "createContact",
+      "description": "Create a contact record with name, email, phone, job title, company association and lifecycle stage.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "firstName": {
+            "type": "string",
+            "description": "First name."
+          },
+          "lastName": {
+            "type": "string",
+            "description": "Last name."
+          },
+          "email": {
+            "type": "string",
+            "description": "Email address."
+          },
+          "phone": {
+            "type": "string",
+            "description": "Phone number."
+          },
+          "jobTitle": {
+            "type": "string",
+            "description": "Job title."
+          },
+          "companyName": {
+            "type": "string",
+            "description": "Company to associate; matched by name or domain."
+          },
+          "lifecycleStage": {
+            "type": "string",
+            "description": "Lifecycle stage, e.g. lead."
+          }
+        },
+        "required": [
+          "email"
+        ]
+      }
+    },
+    {
+      "name": "searchContacts",
+      "description": "Search contacts by name, email, email domain, company or any custom property. Returns up to 100 matches.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Free-text query."
+          },
+          "filters": {
+            "type": "array",
+            "description": "Property filters such as 'lifecycleStage=lead'.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum results."
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "updateContact",
+      "description": "Update properties on an existing contact, such as phone, job title, lifecycle stage or lead status.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "contactId": {
+            "type": "string",
+            "description": "Contact ID."
+          },
+          "properties": {
+            "type": "object",
+            "description": "Map of property names to new values."
+          }
+        },
+        "required": [
+          "contactId",
+          "properties"
+        ]
+      }
+    },
+    {
+      "name": "createDeal",
+      "description": "Create a deal (sales opportunity) in a pipeline with amount, stage, close date and associated company or contacts.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "dealName": {
+            "type": "string",
+            "description": "Deal name."
+          },
+          "amount": {
+            "type": "number",
+            "description": "Deal value."
+          },
+          "pipeline": {
+            "type": "string",
+            "description": "Pipeline name."
+          },
+          "stage": {
+            "type": "string",
+            "description": "Initial stage."
+          },
+          "closeDate": {
+            "type": "string",
+            "description": "Expected close date."
+          },
+          "companyId": {
+            "type": "string",
+            "description": "Associated company ID."
+          },
+          "contactIds": {
+            "type": "array",
+            "description": "Associated contact IDs.",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "dealName"
+        ]
+      }
+    },
+    {
+      "name": "updateDealStage",
+      "description": "Move a deal to another pipeline stage, such as Proposal Sent, Closed Won or Closed Lost.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "dealId": {
+            "type": "string",
+            "description": "Deal ID."
+          },
+          "stage": {
+            "type": "string",
+            "description": "Target stage."
+          },
+          "lossReason": {
+            "type": "string",
+            "description": "Required by some pipelines for Closed Lost."
+          }
+        },
+        "required": [
+          "dealId",
+          "stage"
+        ]
+      }
+    },
+    {
+      "name": "listDeals",
+      "description": "List deals filtered by owner, pipeline, stage or expected close date range. Includes amount and weighted forecast.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ownerId": {
+            "type": "string",
+            "description": "Owner user ID or 'me'."
+          },
+          "pipeline": {
+            "type": "string",
+            "description": "Pipeline name."
+          },
+          "stage": {
+            "type": "string",
+            "description": "Stage name."
+          },
+          "closeDateFrom": {
+            "type": "string",
+            "description": "Earliest expected close date."
+          },
+          "closeDateTo": {
+            "type": "string",
+            "description": "Latest expected close date."
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "logActivity",
+      "description": "Log a call, email, meeting or note on a CRM record (contact, company or deal) so it appears on the record's timeline.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "recordType": {
+            "type": "string",
+            "description": "Record type.",
+            "enum": [
+              "contact",
+              "company",
+              "deal"
+            ]
+          },
+          "recordId": {
+            "type": "string",
+            "description": "Record ID."
+          },
+          "activityType": {
+            "type": "string",
+            "description": "Activity type.",
+            "enum": [
+              "call",
+              "email",
+              "meeting",
+              "note"
+            ]
+          },
+          "body": {
+            "type": "string",
+            "description": "Activity details."
+          },
+          "occurredAt": {
+            "type": "string",
+            "description": "When it happened; defaults to now."
+          }
+        },
+        "required": [
+          "recordType",
+          "recordId",
+          "activityType",
+          "body"
+        ]
+      }
+    },
+    {
+      "name": "getCompany",
+      "description": "Get a company record with its properties, owner, associated contacts and open deals.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "companyId": {
+            "type": "string",
+            "description": "Company ID."
+          }
+        },
+        "required": [
+          "companyId"
+        ]
+      }
+    },
+    {
+      "name": "assignRecordOwner",
+      "description": "Change the owner of a contact, company or deal record. Can optionally cascade to the company's associated contacts and open deals.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "recordType": {
+            "type": "string",
+            "description": "Record type.",
+            "enum": [
+              "contact",
+              "company",
+              "deal"
+            ]
+          },
+          "recordId": {
+            "type": "string",
+            "description": "Record ID."
+          },
+          "newOwnerEmail": {
+            "type": "string",
+            "description": "Email of the new owner or queue."
+          },
+          "cascade": {
+            "type": "boolean",
+            "description": "Also reassign associated contacts and open deals."
+          }
+        },
+        "required": [
+          "recordType",
+          "recordId",
+          "newOwnerEmail"
+        ]
+      }
+    },
+    {
+      "name": "list_schemas",
+      "description": "List schemas in the connected database, excluding system schemas.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "database": {
+            "type": "string",
+            "description": "Database name; defaults to the connection default."
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "list_tables",
+      "description": "List tables and views in a schema with estimated row counts and on-disk size.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "schema": {
+            "type": "string",
+            "description": "Schema name; defaults to public."
+          },
+          "database": {
+            "type": "string",
+            "description": "Database name."
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "describe_table",
+      "description": "Describe a table: columns, data types, nullability, defaults, indexes, constraints and foreign keys.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "table": {
+            "type": "string",
+            "description": "Table name."
+          },
+          "schema": {
+            "type": "string",
+            "description": "Schema name; defaults to public."
+          }
+        },
+        "required": [
+          "table"
+        ]
+      }
+    },
+    {
+      "name": "run_query",
+      "description": "Run a read-only SQL query and return the result rows. Statements that modify data or schema are rejected; results are capped at 1,000 rows.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sql": {
+            "type": "string",
+            "description": "SELECT statement."
+          },
+          "database": {
+            "type": "string",
+            "description": "Database name."
+          },
+          "max_rows": {
+            "type": "integer",
+            "description": "Row cap (max 1000)."
+          }
+        },
+        "required": [
+          "sql"
+        ]
+      }
+    },
+    {
+      "name": "execute_sql",
+      "description": "Execute a SQL statement that changes data or schema (INSERT, UPDATE, DELETE, ALTER, CREATE INDEX) in a transaction and return the affected row count. Requires write access.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sql": {
+            "type": "string",
+            "description": "Statement to execute."
+          },
+          "database": {
+            "type": "string",
+            "description": "Database name."
+          },
+          "dry_run": {
+            "type": "boolean",
+            "description": "Roll back after reporting affected rows."
+          }
+        },
+        "required": [
+          "sql"
+        ]
+      }
+    },
+    {
+      "name": "explain_query",
+      "description": "Return the execution plan for a SQL statement, optionally executing it with ANALYZE to report actual timings. Useful for spotting sequential scans and missing indexes.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sql": {
+            "type": "string",
+            "description": "Statement to explain."
+          },
+          "analyze": {
+            "type": "boolean",
+            "description": "Execute the statement and include actual timings."
+          },
+          "database": {
+            "type": "string",
+            "description": "Database name."
+          }
+        },
+        "required": [
+          "sql"
+        ]
+      }
+    },
+    {
+      "name": "list_slow_queries",
+      "description": "List the most time-consuming statements over a time window, aggregated by normalized query, with call counts and mean execution time.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "database": {
+            "type": "string",
+            "description": "Database name."
+          },
+          "hours": {
+            "type": "integer",
+            "description": "Look-back window in hours."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Number of statements to return."
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "create_db_snapshot",
+      "description": "Create a point-in-time snapshot of a database instance that can later be restored.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "instance_id": {
+            "type": "string",
+            "description": "Database instance identifier."
+          },
+          "snapshot_name": {
+            "type": "string",
+            "description": "Name for the snapshot."
+          }
+        },
+        "required": [
+          "instance_id"
+        ]
+      }
+    },
+    {
+      "name": "list_deployments",
+      "description": "List recent deployments for a service, with commit SHA, branch, status, author and timestamps.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string",
+            "description": "Service name."
+          },
+          "environment": {
+            "type": "string",
+            "description": "Target environment.",
+            "enum": [
+              "production",
+              "staging",
+              "preview"
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Number of deployments to return."
+          }
+        },
+        "required": [
+          "service"
+        ]
+      }
+    },
+    {
+      "name": "trigger_deploy",
+      "description": "Start a new deployment of a service from a branch or commit SHA to an environment.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string",
+            "description": "Service name."
+          },
+          "environment": {
+            "type": "string",
+            "description": "Target environment.",
+            "enum": [
+              "production",
+              "staging",
+              "preview"
+            ]
+          },
+          "ref": {
+            "type": "string",
+            "description": "Branch name or commit SHA."
+          }
+        },
+        "required": [
+          "service",
+          "ref"
+        ]
+      }
+    },
+    {
+      "name": "rollback_deployment",
+      "description": "Roll a service back to a previous successful deployment. Defaults to the deployment immediately before the current one.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string",
+            "description": "Service name."
+          },
+          "environment": {
+            "type": "string",
+            "description": "Target environment.",
+            "enum": [
+              "production",
+              "staging",
+              "preview"
+            ]
+          },
+          "deployment_id": {
+            "type": "string",
+            "description": "Specific deployment to roll back to."
+          }
+        },
+        "required": [
+          "service"
+        ]
+      }
+    },
+    {
+      "name": "get_service_logs",
+      "description": "Fetch log lines for a service, filtered by time range, minimum severity and free-text search.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string",
+            "description": "Service name."
+          },
+          "since": {
+            "type": "string",
+            "description": "Start time or relative duration such as 30m."
+          },
+          "until": {
+            "type": "string",
+            "description": "End time."
+          },
+          "min_level": {
+            "type": "string",
+            "description": "Minimum severity.",
+            "enum": [
+              "debug",
+              "info",
+              "warn",
+              "error"
+            ]
+          },
+          "search": {
+            "type": "string",
+            "description": "Text to search for."
+          }
+        },
+        "required": [
+          "service"
+        ]
+      }
+    },
+    {
+      "name": "restart_service",
+      "description": "Perform a rolling restart of all running instances of a service. The deployed version and configuration are unchanged.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string",
+            "description": "Service name."
+          },
+          "environment": {
+            "type": "string",
+            "description": "Target environment.",
+            "enum": [
+              "production",
+              "staging",
+              "preview"
+            ]
+          }
+        },
+        "required": [
+          "service"
+        ]
+      }
+    },
+    {
+      "name": "scale_service",
+      "description": "Change a service's instance count or instance size.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string",
+            "description": "Service name."
+          },
+          "instances": {
+            "type": "integer",
+            "description": "Desired instance count."
+          },
+          "instance_size": {
+            "type": "string",
+            "description": "Instance size, e.g. standard-2x."
+          }
+        },
+        "required": [
+          "service"
+        ]
+      }
+    },
+    {
+      "name": "set_env_var",
+      "description": "Create or update an environment variable on a service. Values are encrypted at rest; running instances only see the change after the next deploy or restart.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string",
+            "description": "Service name."
+          },
+          "key": {
+            "type": "string",
+            "description": "Variable name."
+          },
+          "value": {
+            "type": "string",
+            "description": "Variable value."
+          },
+          "environment": {
+            "type": "string",
+            "description": "Target environment.",
+            "enum": [
+              "production",
+              "staging",
+              "preview"
+            ]
+          }
+        },
+        "required": [
+          "service",
+          "key",
+          "value"
+        ]
+      }
+    },
+    {
+      "name": "get_metrics",
+      "description": "Query time-series metrics for a service, such as CPU, memory, request rate, 5xx error rate, or p50/p95/p99 latency.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string",
+            "description": "Service name."
+          },
+          "metric": {
+            "type": "string",
+            "description": "Metric name.",
+            "enum": [
+              "cpu",
+              "memory",
+              "request_rate",
+              "error_rate_5xx",
+              "latency_p50",
+              "latency_p95",
+              "latency_p99"
+            ]
+          },
+          "since": {
+            "type": "string",
+            "description": "Start time or relative duration."
+          },
+          "until": {
+            "type": "string",
+            "description": "End time."
+          },
+          "step": {
+            "type": "string",
+            "description": "Resolution, e.g. 1m."
+          }
+        },
+        "required": [
+          "service",
+          "metric"
+        ]
+      }
+    },
+    {
+      "name": "list_incidents",
+      "description": "List incidents filtered by status (triggered, acknowledged, resolved), service or urgency.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "array",
+            "description": "Statuses to include.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "service_id": {
+            "type": "string",
+            "description": "Service ID."
+          },
+          "urgency": {
+            "type": "string",
+            "description": "Urgency.",
+            "enum": [
+              "high",
+              "low"
+            ]
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "create_incident",
+      "description": "Open a new incident on a service. This pages the service's on-call responder according to its escalation policy.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "service_id": {
+            "type": "string",
+            "description": "Affected service."
+          },
+          "title": {
+            "type": "string",
+            "description": "Short summary."
+          },
+          "urgency": {
+            "type": "string",
+            "description": "Urgency.",
+            "enum": [
+              "high",
+              "low"
+            ]
+          },
+          "details": {
+            "type": "string",
+            "description": "Additional context."
+          }
+        },
+        "required": [
+          "service_id",
+          "title"
+        ]
+      }
+    },
+    {
+      "name": "acknowledge_incident",
+      "description": "Acknowledge an incident to signal that a responder is working on it and to stop further escalation.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "incident_id": {
+            "type": "string",
+            "description": "Incident ID."
+          }
+        },
+        "required": [
+          "incident_id"
+        ]
+      }
+    },
+    {
+      "name": "resolve_incident",
+      "description": "Mark an incident as resolved and close its alerts.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "incident_id": {
+            "type": "string",
+            "description": "Incident ID."
+          },
+          "resolution": {
+            "type": "string",
+            "description": "Resolution note."
+          }
+        },
+        "required": [
+          "incident_id"
+        ]
+      }
+    },
+    {
+      "name": "get_oncall",
+      "description": "Get the people currently on call for an escalation policy or schedule, with their contact details.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "escalation_policy": {
+            "type": "string",
+            "description": "Escalation policy name or ID."
+          },
+          "schedule_id": {
+            "type": "string",
+            "description": "Schedule ID."
+          },
+          "at": {
+            "type": "string",
+            "description": "Time to check; defaults to now."
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "purge-cdn-cache",
+      "description": "Purge cached content from the CDN, either for specific URLs and path prefixes or for the entire zone.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "zone": {
+            "type": "string",
+            "description": "CDN zone name."
+          },
+          "paths": {
+            "type": "array",
+            "description": "URLs or path prefixes to purge.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "purge_everything": {
+            "type": "boolean",
+            "description": "Purge the entire zone."
+          }
+        },
+        "required": [
+          "zone"
+        ]
+      }
+    },
+    {
+      "name": "searchFlights",
+      "description": "Search available flights between two airports for given dates, cabin class and passenger count. Returns bookable offers with fare rules.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "origin": {
+            "type": "string",
+            "description": "Origin IATA code."
+          },
+          "destination": {
+            "type": "string",
+            "description": "Destination IATA code."
+          },
+          "departDate": {
+            "type": "string",
+            "description": "Departure date."
+          },
+          "returnDate": {
+            "type": "string",
+            "description": "Return date for round trips."
+          },
+          "cabinClass": {
+            "type": "string",
+            "description": "Cabin.",
+            "enum": [
+              "economy",
+              "premium_economy",
+              "business",
+              "first"
+            ]
+          },
+          "passengers": {
+            "type": "integer",
+            "description": "Number of passengers."
+          }
+        },
+        "required": [
+          "origin",
+          "destination",
+          "departDate"
+        ]
+      }
+    },
+    {
+      "name": "bookFlight",
+      "description": "Book a flight offer returned by searchFlights for a traveler, charged to the company card on file.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "offerId": {
+            "type": "string",
+            "description": "Flight offer ID."
+          },
+          "travelerId": {
+            "type": "string",
+            "description": "Traveler profile ID."
+          },
+          "seatPreference": {
+            "type": "string",
+            "description": "Seat preference.",
+            "enum": [
+              "window",
+              "aisle",
+              "none"
+            ]
+          }
+        },
+        "required": [
+          "offerId",
+          "travelerId"
+        ]
+      }
+    },
+    {
+      "name": "searchHotels",
+      "description": "Search hotels by city, address or landmark for check-in and check-out dates, with nightly rates and cancellation terms.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "type": "string",
+            "description": "City, address or landmark."
+          },
+          "checkIn": {
+            "type": "string",
+            "description": "Check-in date."
+          },
+          "checkOut": {
+            "type": "string",
+            "description": "Check-out date."
+          },
+          "guests": {
+            "type": "integer",
+            "description": "Number of guests."
+          },
+          "maxNightlyRate": {
+            "type": "number",
+            "description": "Maximum nightly rate in USD."
+          }
+        },
+        "required": [
+          "location",
+          "checkIn",
+          "checkOut"
+        ]
+      }
+    },
+    {
+      "name": "bookHotel",
+      "description": "Reserve a hotel offer returned by searchHotels.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "offerId": {
+            "type": "string",
+            "description": "Hotel offer ID."
+          },
+          "travelerId": {
+            "type": "string",
+            "description": "Traveler profile ID."
+          },
+          "specialRequests": {
+            "type": "string",
+            "description": "Requests for the property."
+          }
+        },
+        "required": [
+          "offerId",
+          "travelerId"
+        ]
+      }
+    },
+    {
+      "name": "cancelBooking",
+      "description": "Cancel a flight or hotel booking. Any refund or airline credit follows the fare or rate's cancellation rules.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string",
+            "description": "Booking reference."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Cancellation reason."
+          }
+        },
+        "required": [
+          "bookingId"
+        ]
+      }
+    },
+    {
+      "name": "submitExpense",
+      "description": "Submit an expense for reimbursement with amount, currency, date, merchant and category, optionally attaching a receipt image.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "description": "Amount."
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO currency code."
+          },
+          "date": {
+            "type": "string",
+            "description": "Transaction date."
+          },
+          "merchant": {
+            "type": "string",
+            "description": "Merchant name."
+          },
+          "category": {
+            "type": "string",
+            "description": "Expense category, e.g. Meals, Ground transport."
+          },
+          "receiptFileId": {
+            "type": "string",
+            "description": "Uploaded receipt file ID."
+          },
+          "description": {
+            "type": "string",
+            "description": "Business purpose."
+          },
+          "tripId": {
+            "type": "string",
+            "description": "Associated trip."
+          }
+        },
+        "required": [
+          "amount",
+          "date",
+          "category"
+        ]
+      }
+    },
+    {
+      "name": "listExpenseReports",
+      "description": "List the user's expense reports with status (draft, submitted, approved, rejected, reimbursed) and payout dates.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Report status."
+          },
+          "from": {
+            "type": "string",
+            "description": "Start date."
+          },
+          "to": {
+            "type": "string",
+            "description": "End date."
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "approveExpenseReport",
+      "description": "Approve or reject an expense report submitted by one of your direct reports, with an optional comment.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "reportId": {
+            "type": "string",
+            "description": "Expense report ID."
+          },
+          "decision": {
+            "type": "string",
+            "description": "Decision.",
+            "enum": [
+              "approve",
+              "reject"
+            ]
+          },
+          "comment": {
+            "type": "string",
+            "description": "Comment to the submitter."
+          }
+        },
+        "required": [
+          "reportId",
+          "decision"
+        ]
+      }
+    },
+    {
+      "name": "getPerDiemRates",
+      "description": "Look up daily per diem allowances for meals and incidentals in a city for a given date.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "type": "string",
+            "description": "City name."
+          },
+          "country": {
+            "type": "string",
+            "description": "ISO country code."
+          },
+          "date": {
+            "type": "string",
+            "description": "Travel date."
+          }
+        },
+        "required": [
+          "city"
+        ]
+      }
+    },
+    {
+      "name": "request_time_off",
+      "description": "Submit a time-off request for a date range. Type can be vacation, sick, personal or parental; the request is routed to your manager.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "start_date": {
+            "type": "string",
+            "description": "First day off."
+          },
+          "end_date": {
+            "type": "string",
+            "description": "Last day off."
+          },
+          "type": {
+            "type": "string",
+            "description": "Leave type.",
+            "enum": [
+              "vacation",
+              "sick",
+              "personal",
+              "parental"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "description": "Note for the approver."
+          },
+          "half_day": {
+            "type": "boolean",
+            "description": "Request a half day."
+          }
+        },
+        "required": [
+          "start_date",
+          "end_date",
+          "type"
+        ]
+      }
+    },
+    {
+      "name": "get_time_off_balance",
+      "description": "Get an employee's remaining time-off balances by type, including accrued and already-scheduled days.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "employee_id": {
+            "type": "string",
+            "description": "Employee ID; defaults to the current user."
+          },
+          "as_of_date": {
+            "type": "string",
+            "description": "Date to project the balance to."
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "approve_time_off",
+      "description": "Approve or deny a pending time-off request from one of your direct reports.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "description": "Time-off request ID."
+          },
+          "decision": {
+            "type": "string",
+            "description": "Decision.",
+            "enum": [
+              "approve",
+              "deny"
+            ]
+          },
+          "comment": {
+            "type": "string",
+            "description": "Optional comment."
+          }
+        },
+        "required": [
+          "request_id",
+          "decision"
+        ]
+      }
+    },
+    {
+      "name": "search_employees",
+      "description": "Search the employee directory by name, title, department, team or office location.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Name or title text."
+          },
+          "department": {
+            "type": "string",
+            "description": "Department."
+          },
+          "location": {
+            "type": "string",
+            "description": "Office location."
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "get_org_chart",
+      "description": "Get an employee's position in the org chart: their manager, peers and direct reports.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "employee_id": {
+            "type": "string",
+            "description": "Employee ID."
+          },
+          "depth": {
+            "type": "integer",
+            "description": "Levels of reports to include."
+          }
+        },
+        "required": [
+          "employee_id"
+        ]
+      }
+    },
+    {
+      "name": "list_company_holidays",
+      "description": "List official company holidays for a year and office location.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "description": "Calendar year."
+          },
+          "location": {
+            "type": "string",
+            "description": "Office location."
+          }
+        },
+        "required": [
+          "year"
+        ]
+      }
+    },
+    {
+      "name": "update_employee_record",
+      "description": "Update an employee's job title, department, manager, work location or employment details. Requires HR admin permissions.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "employee_id": {
+            "type": "string",
+            "description": "Employee ID."
+          },
+          "fields": {
+            "type": "object",
+            "description": "Map of fields to new values."
+          },
+          "effective_date": {
+            "type": "string",
+            "description": "Date the change takes effect."
+          }
+        },
+        "required": [
+          "employee_id",
+          "fields"
+        ]
+      }
+    },
+    {
+      "name": "get_payslip",
+      "description": "Retrieve the payslip for a pay period, with gross pay, deductions, taxes and net pay.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "employee_id": {
+            "type": "string",
+            "description": "Employee ID; defaults to the current user."
+          },
+          "pay_period": {
+            "type": "string",
+            "description": "Pay period as YYYY-MM."
+          }
+        },
+        "required": [
+          "pay_period"
+        ]
+      }
+    },
+    {
+      "name": "start_onboarding",
+      "description": "Create an onboarding plan for a new hire from a role template, assigning tasks to IT, the manager and the new hire.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "employee_name": {
+            "type": "string",
+            "description": "New hire's full name."
+          },
+          "start_date": {
+            "type": "string",
+            "description": "First working day."
+          },
+          "role": {
+            "type": "string",
+            "description": "Job title."
+          },
+          "manager_email": {
+            "type": "string",
+            "description": "Hiring manager's email."
+          },
+          "template": {
+            "type": "string",
+            "description": "Onboarding template name."
+          }
+        },
+        "required": [
+          "employee_name",
+          "start_date"
+        ]
+      }
+    }
+  ],
+  "documents": [
+    {
+      "id": "kb-refund-policy",
+      "text": "Customers are eligible for a full refund within 30 days of the charge date. Between 30 and 90 days, a partial refund of up to 50% may be issued with a support lead's approval; after 90 days no refunds are given. Refunds always go back to the original payment method and usually appear within 5-10 business days."
+    },
+    {
+      "id": "kb-invoice-correction",
+      "text": "Finalized invoices must never be edited. If an open invoice has the wrong amount, customer or line items, void it and create a new draft with the corrected details; the account owner reviews the draft before it is finalized. Paid invoices cannot be voided, so issue a refund against the original charge instead."
+    },
+    {
+      "id": "kb-dispute-handling",
+      "text": "When a cardholder opens a chargeback, we have 7 calendar days to submit evidence, even if the processor shows a later deadline. Gather the invoice, proof of delivery or usage logs, and any customer correspondence. Never refund a charge that is under dispute; the card network reverses the funds if we lose."
+    },
+    {
+      "id": "kb-subscription-cancellation",
+      "text": "By default, cancellations take effect at the end of the current billing period and no refund is issued. If a customer explicitly asks to stop service immediately, cancel right away and refund the unused portion of the current period's charge. Annual plans cancelled more than 30 days into the term are not refunded."
+    },
+    {
+      "id": "kb-discount-approval",
+      "text": "Account executives may create coupons of up to 15% off for at most 12 months. Discounts between 15% and 30% require sales director approval recorded on the deal, and anything above 30% needs CFO sign-off. Coupons for one-off promotions should expire within 60 days."
+    },
+    {
+      "id": "kb-payment-terms",
+      "text": "Standard invoices are due net 30. Enterprise customers with a signed MSA are on net 45 terms. A 1.5% monthly late fee applies to balances more than 15 days overdue, and it should only be mentioned from the second payment reminder onward."
+    },
+    {
+      "id": "kb-travel-policy",
+      "text": "Book economy for flights under 6 hours, premium economy for longer flights, and business class only for flights over 10 hours. Book at least 14 days ahead when possible. Hotels are capped at $250 per night in New York, San Francisco, London and Chicago and $180 per night elsewhere; exceptions need written VP approval before booking."
+    },
+    {
+      "id": "kb-travel-cancellation",
+      "text": "If a trip is cancelled, cancel every flight and hotel booking through the travel tool within 24 hours. Non-refundable fares are converted into airline credit tied to the traveler, which must be used on the next business trip. No-show charges are not reimbursable."
+    },
+    {
+      "id": "kb-expense-receipts",
+      "text": "An itemized receipt is required for every expense over $25. If a receipt is lost, attach a signed missing-receipt statement instead; this is allowed at most twice per calendar year. Expenses must be submitted within 30 days of the purchase, and alcohol, personal entertainment and traffic fines are never reimbursable."
+    },
+    {
+      "id": "kb-expense-approval-limits",
+      "text": "Managers can approve expense reports up to $5,000; larger reports also need finance director approval after the manager's. Managers should reject reports that exceed travel policy limits unless a VP exception is attached. Approved reports are paid out in the next weekly payment run."
+    },
+    {
+      "id": "kb-per-diem",
+      "text": "For trips of more than one night, employees may claim the published daily per diem for meals instead of itemizing meal receipts. The first and last travel days are paid at 75% of the daily rate. Meals provided by a conference or a client are deducted from the per diem."
+    },
+    {
+      "id": "kb-pto-policy",
+      "text": "Full-time employees accrue 1.5 vacation days per month, or 18 per year. Requests for more than 5 consecutive working days must be submitted at least 2 weeks in advance. Up to 5 unused days carry over into the next year; anything above that is forfeited on January 1."
+    },
+    {
+      "id": "kb-sick-leave",
+      "text": "Sick days do not need advance approval, but tell your manager by 10:00 local time. Record them in the HR system as sick leave, not vacation. Absences of more than 3 consecutive working days require a doctor's note uploaded to your HR profile."
+    },
+    {
+      "id": "kb-parental-leave",
+      "text": "Birth and non-birth parents receive 16 weeks of fully paid parental leave, to be taken within 12 months of the birth or adoption. Leave can be split into at most two blocks. Submit the request at least 30 days before the planned start date."
+    },
+    {
+      "id": "kb-payroll-faq",
+      "text": "Salaries are paid on the last working day of each month, and payslips are published three days earlier. Tax forms for the previous year are available by January 31. Report payroll errors to payroll@example.com within 10 days of the pay date."
+    },
+    {
+      "id": "kb-onboarding-checklist",
+      "text": "Before a new hire's first day, IT creates their accounts and the manager starts the onboarding plan in the HR system. On day one, add them to #general and their team channel and schedule a 30-minute welcome meeting with their manager. Assign an onboarding buddy from the same team within the first week."
+    },
+    {
+      "id": "kb-offboarding-access",
+      "text": "When an employee leaves, their access is removed within 24 hours of their last day. All of their open CRM deals, contacts and companies must be reassigned to their direct manager. Document ownership is transferred to the manager rather than deleted, and IT deactivates their chat account."
+    },
+    {
+      "id": "kb-remote-work-policy",
+      "text": "Employees may work from another country for up to 30 days per calendar year with manager approval. Longer stays require HR and legal review because of tax and payroll implications. Update your work location in the HR system for any stay longer than two weeks."
+    },
+    {
+      "id": "kb-incident-response",
+      "text": "SEV1 means a customer-facing outage or data loss; SEV2 is degraded service for a subset of customers. For a SEV1, open an incident immediately so the on-call responder is paged, and post a status update in the incident channel every 30 minutes until it is resolved. A blameless postmortem is due within 5 business days."
+    },
+    {
+      "id": "kb-oncall-handbook",
+      "text": "The on-call engineer must acknowledge a page within 5 minutes during business hours and within 15 minutes after hours. If you cannot respond, hand off to the secondary on-call and tell them directly. Acknowledging stops escalation but does not resolve the incident; resolve only after the fix is verified."
+    },
+    {
+      "id": "kb-rollback-runbook",
+      "text": "If a deploy pushes the 5xx error rate above 2% for more than 5 minutes, roll back to the previous successful deployment instead of trying to hotfix forward. Do not roll back database migrations together with the service; ask the owning team first. Redeploy only after the fix has passed staging."
+    },
+    {
+      "id": "kb-deploy-freeze",
+      "text": "Production deploys are frozen from Friday 16:00 UTC to Monday 08:00 UTC and from December 20 to January 3. During a freeze, only SEV1 fixes approved by the incident commander may be deployed. Staging and preview deploys are always allowed."
+    },
+    {
+      "id": "kb-secrets-rotation",
+      "text": "API keys and database credentials stored as service environment variables are rotated every 90 days, or immediately after a suspected exposure. After updating the variable, restart the service so running instances pick up the new value, then revoke the old key with the provider. Never paste secrets into chat messages, issues or emails."
+    },
+    {
+      "id": "kb-scaling-guidelines",
+      "text": "Scale horizontally before moving to larger instance sizes. A service may run up to 20 instances without approval; going beyond 20 requires platform lead approval recorded in the change ticket. Scale back down within 24 hours after a planned traffic peak."
+    },
+    {
+      "id": "kb-cdn-cache",
+      "text": "After changing static assets, purge only the affected paths. Full-zone purges send all traffic to origin and may only run between 02:00 and 05:00 UTC unless the platform lead approves. Versioned asset filenames such as logo.v3.svg avoid the need to purge at all."
+    },
+    {
+      "id": "kb-db-write-access",
+      "text": "Production data changes should normally ship as a reviewed migration. Ad-hoc UPDATE or DELETE statements against production require a fresh snapshot taken immediately beforehand and a post in #db-changes describing the statement before it runs. Read-only queries and staging changes need no approval."
+    },
+    {
+      "id": "kb-slow-query-guide",
+      "text": "Start diagnosing a slow query with its execution plan: a sequential scan on a large table usually means a missing index on a filtered or joined column. Check that table statistics are current before adding indexes. Composite indexes should list the most selective equality columns first."
+    },
+    {
+      "id": "kb-access-request",
+      "text": "Access to production databases is granted per request. Post the request in #access-requests with the database name, read or write access, a business justification and an end date; a platform lead approves it in the thread. Write access always expires after 7 days."
+    },
+    {
+      "id": "kb-code-review-policy",
+      "text": "Every pull request to main needs at least one approval from a code owner and passing CI. Use squash merges so main has one commit per pull request; merge commits and rebase merges are disabled. Authors merge their own pull requests after approval."
+    },
+    {
+      "id": "kb-branch-naming",
+      "text": "Branch names follow <type>/<ticket>-<short-description>, for example fix/1234-login-timeout or feat/880-dark-mode. Release branches are named release/<major>.<minor>, such as release/2.8, and are cut from main. Never push directly to main or to release branches."
+    },
+    {
+      "id": "kb-bug-report-template",
+      "text": "Bug issues must include steps to reproduce, expected behavior, actual behavior and the environment (browser, OS, app version). Apply the 'bug' label plus exactly one severity label: sev:low, sev:med or sev:high. Leave assignees empty; the triage rotation assigns them."
+    },
+    {
+      "id": "kb-release-process",
+      "text": "Releases are cut from main every other Tuesday and tagged vMAJOR.MINOR.PATCH with a leading 'v'. Release notes are auto-generated from merged pull request titles since the previous tag rather than written by hand. Product marketing handles release announcements separately."
+    },
+    {
+      "id": "kb-security-vulnerability-reporting",
+      "text": "Never report security vulnerabilities in public issues, pull requests or open chat channels. Email the details and reproduction steps to security@example.com; the security team opens a private advisory. If you see a public issue describing a vulnerability, ask a maintainer to lock it."
+    },
+    {
+      "id": "kb-support-escalation",
+      "text": "When a customer reports a product bug, support opens an issue in the product repository with the 'customer-reported' label and a link to the customer's CRM company. Support also logs a note on that CRM company record with the issue link so the account owner can follow up."
+    },
+    {
+      "id": "kb-channel-naming",
+      "text": "Channel names use a prefix: proj- for projects, team- for teams, inc-YYYYMMDD-<slug> for incidents, and ext- for channels shared with partners. Names are lowercase with hyphens and no spaces. External shared channels need IT approval before partners are invited."
+    },
+    {
+      "id": "kb-announcements",
+      "text": "Company-wide announcements are posted in #announcements by the communications team only. To get something announced, email the text and preferred posting time to comms@example.com at least one business day ahead. Team-level news belongs in the team's own channel."
+    },
+    {
+      "id": "kb-meeting-guidelines",
+      "text": "Default meeting lengths are 25 or 50 minutes. Wednesdays are no-meeting focus days for internal meetings. Every invite needs an agenda in the description, and meetings with external guests must include a video link."
+    },
+    {
+      "id": "kb-customer-outage-email",
+      "text": "When emailing customers about an outage, use the subject '[Service notice] <short summary>' and state the impact, the start time in UTC and when the next update will come. Cc support@example.com so replies are tracked. Do not speculate about root cause before the postmortem is published."
+    },
+    {
+      "id": "kb-phishing-reporting",
+      "text": "If you receive a suspicious email, do not click links or open attachments. Forward it as an attachment to phishing@example.com, then delete it from your mailbox. If you already entered credentials, also tell IT in #it-help immediately."
+    },
+    {
+      "id": "kb-email-retention",
+      "text": "Mailbox content is retained for three years and then deleted automatically. Messages under legal hold cannot be deleted by users. Use labels rather than personal archives so retention rules apply consistently."
+    },
+    {
+      "id": "kb-file-sharing-policy",
+      "text": "Files containing customer or employee data must never be shared with 'anyone with the link'. External sharing is limited to named people with viewer or commenter access, and external access is reviewed after 90 days. Giving an external person editor access requires security approval."
+    },
+    {
+      "id": "kb-folder-structure",
+      "text": "Shared drive layout: /Clients/<Client Name>/Contracts for signed agreements, /Clients/<Client Name>/Proposals for drafts, /Finance/<Year>/ for budgets and forecasts, and /People/ for HR material, which is restricted. Personal drafts stay in your own drive until they are ready to share."
+    },
+    {
+      "id": "kb-crm-lifecycle-stages",
+      "text": "Contacts move through lifecycle stages: subscriber, lead, marketing qualified lead (MQL), sales qualified lead (SQL), opportunity and customer. A contact may move to SQL only after a discovery call has been logged on the record. Never move a contact backwards; set the lead status to 'disqualified' instead."
+    },
+    {
+      "id": "kb-deal-stages",
+      "text": "Pipeline stages are Discovery, Demo, Proposal Sent, Negotiation, Closed Won and Closed Lost. Deals above $50,000 must pass deal desk review before they can be marked Closed Won. When a deal is marked Closed Lost, record the loss reason."
+    },
+    {
+      "id": "kb-lead-routing",
+      "text": "Inbound leads from companies with more than 1,000 employees are owned by the enterprise team queue, enterprise-queue@example.com. Leads from smaller companies are assigned round-robin among SMB reps. Contacts at existing customers always go to the current account owner."
+    },
+    {
+      "id": "kb-expense-categories",
+      "text": "Use 'Meals - client' when a client is present and 'Meals - travel' for solo meals on a trip. Ride-hail, taxis and trains go under 'Ground transport'. Software subscriptions are not expensed; request them through procurement."
+    },
+    {
+      "id": "kb-password-reset",
+      "text": "Employees reset their single sign-on password through the self-service portal, which requires a registered second factor. IT staff can never see or ask for your password. If your second factor is lost, request a reset in #it-help with your manager's confirmation."
+    },
+    {
+      "id": "kb-guest-wifi",
+      "text": "Visitors use the guest Wi-Fi network, whose daily password is shown on the reception screen. Guest devices cannot reach internal systems. Employees should never connect work laptops to the guest network."
+    },
+    {
+      "id": "kb-api-versioning",
+      "text": "Public API versions are supported for 18 months after a successor is released. Deprecation notices go out by email to API key owners 6 months before end of life. Breaking changes are only introduced in a new major version."
+    },
+    {
+      "id": "kb-data-retention",
+      "text": "Customer account data is deleted 30 days after an account is closed, and database backups are kept for 35 days. Billing records are retained for 7 years to meet tax obligations. Support conversation transcripts are kept for 2 years."
+    },
+    {
+      "id": "kb-holiday-coverage",
+      "text": "Customer support keeps at least two agents per region on company holidays. Coverage shifts are posted a month in advance, and agents who work a holiday receive a replacement day off. Engineering on-call rotations continue as normal over holidays."
+    }
+  ],
+  "tasks": [
+    {
+      "id": "task-001",
+      "query": "Create an issue in acme/web-app titled 'Login button misaligned on Safari 17'.",
+      "expected_tools": [
+        "create_issue"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-002",
+      "query": "list open issues in acme/payments-api with the bug lable",
+      "expected_tools": [
+        "list_issues"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-003",
+      "query": "Merge pull request #482 in acme/web-app with the squash method.",
+      "expected_tools": [
+        "merge_pull_request"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-004",
+      "query": "Open a pull request in acme/web-app from feature/dark-mode into main, titled 'Add dark mode toggle'.",
+      "expected_tools": [
+        "create_pull_request"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-005",
+      "query": "Get the contents of config/settings.yaml on the main branch of acme/infra",
+      "expected_tools": [
+        "get_file_contents"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-006",
+      "query": "Search code in the acme org for 'X-Request-Id'.",
+      "expected_tools": [
+        "search_code"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-007",
+      "query": "Create a branch named fix/1234-timeout from develop in acme/api.",
+      "expected_tools": [
+        "create_branch"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-008",
+      "query": "Post a message in #deploys: 'v3.2 is live in production'",
+      "expected_tools": [
+        "slack_post_message"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-009",
+      "query": "Add a white_check_mark reaction to message 1712345678.000200 in channel C024BE91L.",
+      "expected_tools": [
+        "slack_add_reaction"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-010",
+      "query": "List all open invoices for customer cus_N8x2Lq.",
+      "expected_tools": [
+        "list_invoices"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-011",
+      "query": "Void invoice in_1Q2w3E4r, it was issued in error.",
+      "expected_tools": [
+        "void_invoice"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-012",
+      "query": "Issue a full refund on charge ch_3NfA88, reason: duplicate.",
+      "expected_tools": [
+        "refund_charge"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-013",
+      "query": "Create a payment link for price_ProAnnual with promotion codes allowed.",
+      "expected_tools": [
+        "create_payment_link"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-014",
+      "query": "Send an email to jordan@example.com with subject 'Contract draft' saying the draft is attached; attach file 1Ct_draft.",
+      "expected_tools": [
+        "send_email"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-015",
+      "query": "search emails from billing@example.org that have attachments, newer than 7 days",
+      "expected_tools": [
+        "search_emails"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-016",
+      "query": "Create a draft email to ops@example.net about the delayed shipment. Don't send it yet.",
+      "expected_tools": [
+        "create_draft"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-017",
+      "query": "Upload q3-report.pdf to the Finance folder (folder id fld_fin_2026).",
+      "expected_tools": [
+        "upload-file"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-018",
+      "query": "Share file 1AbC_xyz with sam@example.com as an editor.",
+      "expected_tools": [
+        "share-file"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-019",
+      "query": "Create a contact: Priya Raman, priya.raman@example.net, Head of Procurement at Northwind Traders.",
+      "expected_tools": [
+        "createContact"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-020",
+      "query": "Search contacts with an @example.org email domain",
+      "expected_tools": [
+        "searchContacts"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-021",
+      "query": "Create a deal 'Globex - 40 seats' for $24,000 in the New Business pipeline, closing March 31.",
+      "expected_tools": [
+        "createDeal"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-022",
+      "query": "list tables in the analytics schema",
+      "expected_tools": [
+        "list_tables"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-023",
+      "query": "Describe the orders table in the public schema.",
+      "expected_tools": [
+        "describe_table"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-024",
+      "query": "Explain this query with analyze: SELECT * FROM events WHERE user_id = 42 ORDER BY created_at DESC LIMIT 50",
+      "expected_tools": [
+        "explain_query"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-025",
+      "query": "Call list_deployments for checkout-service in production, last 10.",
+      "expected_tools": [
+        "list_deployments"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-026",
+      "query": "Restart the notifications service in production.",
+      "expected_tools": [
+        "restart_service"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-027",
+      "query": "Get error-level service logs for auth-service from the last 30 minutes.",
+      "expected_tools": [
+        "get_service_logs"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-028",
+      "query": "Acknowledge incident Q1W2E3R4, I am looking into it now.",
+      "expected_tools": [
+        "acknowledge_incident"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-029",
+      "query": "Purge the CDN cache for /pricing and /pricing/enterprise on the www zone.",
+      "expected_tools": [
+        "purge-cdn-cache"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-030",
+      "query": "Search flights SFO to JFK, depart March 3, return March 6, economy, 1 passenger.",
+      "expected_tools": [
+        "searchFlights"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-031",
+      "query": "search hotels near the Boston Convention Center, check in Mar 3, check out Mar 6",
+      "expected_tools": [
+        "searchHotels"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-032",
+      "query": "Submit an expense: $42.18 client lunch at Cafe Rio on Feb 11, category Meals.",
+      "expected_tools": [
+        "submitExpense"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-033",
+      "query": "Request time off from April 7 to April 11 as vacation.",
+      "expected_tools": [
+        "request_time_off"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-034",
+      "query": "List company holidays for 2027 in the Berlin office.",
+      "expected_tools": [
+        "list_company_holidays"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-035",
+      "query": "Get my payslip for the 2026-11 pay period.",
+      "expected_tools": [
+        "get_payslip"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-036",
+      "query": "Update issue #311 in acme/web-app to add the label needs-triage.",
+      "expected_tools": [
+        "update_issue"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-037",
+      "query": "Create an incident on checkout-service: payment page returning 500s, high urgency.",
+      "expected_tools": [
+        "create_incident"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-038",
+      "query": "get_metrics for search-api: p95 latency over the past 6 hours",
+      "expected_tools": [
+        "get_metrics"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-039",
+      "query": "Set env var FEATURE_NEW_CART=true on cart-service in staging.",
+      "expected_tools": [
+        "set_env_var"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-040",
+      "query": "Get invoice in_1PzX9a and tell me the amount due.",
+      "expected_tools": [
+        "get_invoice"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-041",
+      "query": "Check free/busy for ana@example.com and li@example.com tomorrow between 1pm and 5pm.",
+      "expected_tools": [
+        "getFreeBusy"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-042",
+      "query": "Who is on call for the payments escalation policy right now?",
+      "expected_tools": [
+        "get_oncall"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-043",
+      "query": "Create a coupon: 20% off, repeating for 3 months, named SPRING20.",
+      "expected_tools": [
+        "create_coupon"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-044",
+      "query": "Book hotel offer HTL-55821 for traveler T-2231.",
+      "expected_tools": [
+        "bookHotel"
+      ],
+      "expected_documents": [],
+      "style": "direct"
+    },
+    {
+      "id": "task-045",
+      "query": "Trigger a deploy of billing-service from main to production. Check the deploy freeze rules first, it's Friday 17:30 UTC.",
+      "expected_tools": [
+        "trigger_deploy"
+      ],
+      "expected_documents": [
+        "kb-deploy-freeze"
+      ],
+      "style": "direct"
+    },
+    {
+      "id": "task-046",
+      "query": "Refund charge ch_3L0aa9. The purchase was 45 days ago, so check the refund policy for how much we're allowed to refund.",
+      "expected_tools": [
+        "refund_charge"
+      ],
+      "expected_documents": [
+        "kb-refund-policy"
+      ],
+      "style": "direct"
+    },
+    {
+      "id": "task-047",
+      "query": "Create the 2.8.0 release for acme/api following our release process conventions.",
+      "expected_tools": [
+        "create_release"
+      ],
+      "expected_documents": [
+        "kb-release-process"
+      ],
+      "style": "direct"
+    },
+    {
+      "id": "task-048",
+      "query": "Merge pull request 991 in acme/api using whatever merge method our code review policy requires.",
+      "expected_tools": [
+        "merge_pull_request"
+      ],
+      "expected_documents": [
+        "kb-code-review-policy"
+      ],
+      "style": "direct"
+    },
+    {
+      "id": "task-049",
+      "query": "Customer got double-billed on ch_9921Kx, give them their money back for the duplicate",
+      "expected_tools": [
+        "refund_charge"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-050",
+      "query": "ping the backend folks in #backend-eng that staging is down again",
+      "expected_tools": [
+        "slack_post_message"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-051",
+      "query": "set up a 30 min meeting with lena@example.com Thursday at 2pm to go over the roadmap",
+      "expected_tools": [
+        "createEvent"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-052",
+      "query": "Move event 7hj3k2 (my sync with Omar) to 4-4:30pm tomorrow.",
+      "expected_tools": [
+        "updateEvent"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-053",
+      "query": "File a bug in acme/mobile: the app crashes when you rotate the phone on the checkout screen",
+      "expected_tools": [
+        "create_issue"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-054",
+      "query": "close out ticket #87 in acme/docs, the typo got fixed",
+      "expected_tools": [
+        "update_issue"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-055",
+      "query": "what PRs are still waiting to go into main on acme/web-app?",
+      "expected_tools": [
+        "list_pull_requests"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-056",
+      "query": "Who touched src/billing/tax.py in acme/api over the last two weeks?",
+      "expected_tools": [
+        "list_commits"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-057",
+      "query": "where in our repos do we still call the legacy geocoder endpoint /v1/geocode?",
+      "expected_tools": [
+        "search_code"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-058",
+      "query": "Find that Slack conversation where someone shared the VPN setup steps",
+      "expected_tools": [
+        "slack_search_messages"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-059",
+      "query": "have a reminder go out in #standup tomorrow at 9:00 asking folks to post their updates",
+      "expected_tools": [
+        "slack_schedule_message"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-060",
+      "query": "spin up a channel for the Atlas project",
+      "expected_tools": [
+        "slack_create_channel"
+      ],
+      "expected_documents": [
+        "kb-channel-naming"
+      ],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-061",
+      "query": "catch me up on what people said in #design today",
+      "expected_tools": [
+        "slack_get_channel_history"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-062",
+      "query": "Answer Raj in his thread (ts 1717000000.001234 in C01ABCD) that the fix ships Monday.",
+      "expected_tools": [
+        "slack_reply_to_thread"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-063",
+      "query": "What time is it for Mateo right now? His Slack ID is U07MATEO.",
+      "expected_tools": [
+        "slack_get_user_profile"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-064",
+      "query": "Which of cus_INITECH's bills are still outstanding?",
+      "expected_tools": [
+        "list_invoices"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-065",
+      "query": "Email the finalized bill in_77QzP to the client so they can pay it online",
+      "expected_tools": [
+        "send_invoice"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-066",
+      "query": "Lock in draft invoice in_DRAFT42 so nobody can change it anymore.",
+      "expected_tools": [
+        "finalize_invoice"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-067",
+      "query": "Bump sub_2290Hx from Starter to the Growth price (price_growth_m).",
+      "expected_tools": [
+        "update_subscription"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-068",
+      "query": "whats on my plate tommorow?",
+      "expected_tools": [
+        "listEvents"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-069",
+      "query": "Tell them I can't make the offsite. Invite id is offsite9q.",
+      "expected_tools": [
+        "respondToEvent"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-070",
+      "query": "Shoot a quick note to finance@example.com letting them know PO-7781 is approved.",
+      "expected_tools": [
+        "send_email"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-071",
+      "query": "Respond to Carla's message msg_5521 and tell her Thursday works for me.",
+      "expected_tools": [
+        "reply_to_email"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-072",
+      "query": "Get msg_2217 out of my inbox but don't delete it.",
+      "expected_tools": [
+        "modify_email_labels"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-073",
+      "query": "I want everything from news@example.org to skip my inbox automatically from now on",
+      "expected_tools": [
+        "create_email_filter"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-074",
+      "query": "Where's the Q2 board deck? Pretty sure Hannah made it.",
+      "expected_tools": [
+        "search-files"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-075",
+      "query": "Who can see the salary bands spreadsheet (file 7Hs_sal)?",
+      "expected_tools": [
+        "get-file-permissions"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-076",
+      "query": "I accidentally binned file 5Tr_notes, can you bring it back?",
+      "expected_tools": [
+        "restore-file"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-077",
+      "query": "What's in my pipeline that's expected to close this quarter?",
+      "expected_tools": [
+        "listDeals"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-078",
+      "query": "Pull up everything we have on Northwind Traders, company 3301.",
+      "expected_tools": [
+        "getCompany"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-079",
+      "query": "How many users signed up last week? It's in the users table.",
+      "expected_tools": [
+        "run_query"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-080",
+      "query": "Fix the typo in product 812's name in the staging products table, it should read 'Widget Pro'.",
+      "expected_tools": [
+        "execute_sql"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-081",
+      "query": "PD-4410 is fixed, close it out",
+      "expected_tools": [
+        "resolve_incident"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-082",
+      "query": "Did my October reimbursement go through yet?",
+      "expected_tools": [
+        "listExpenseReports"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-083",
+      "query": "Who heads data engineering in the London office?",
+      "expected_tools": [
+        "search_employees"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-084",
+      "query": "Nina (E1043) moved to the Platform department under Jo Park. Reflect that in the HR system effective Jan 1.",
+      "expected_tools": [
+        "update_employee_record"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-085",
+      "query": "how many vacation days have I got left",
+      "expected_tools": [
+        "get_time_off_balance"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-086",
+      "query": "Put a 1-hour design review with design-team@example.com on the calendar for next Wednesday.",
+      "expected_tools": [
+        "createEvent"
+      ],
+      "expected_documents": [
+        "kb-meeting-guidelines"
+      ],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-087",
+      "query": "Did the landlord ever send over the lease renewal?",
+      "expected_tools": [
+        "search_emails"
+      ],
+      "expected_documents": [],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-088",
+      "query": "OK Leo's report ER-3321 if it's within policy. He had a $410/night hotel in Chicago.",
+      "expected_tools": [
+        "approveExpenseReport"
+      ],
+      "expected_documents": [
+        "kb-travel-policy"
+      ],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-089",
+      "query": "Is it fine to give the agency a public link to the customer list spreadsheet (file 4Cu_list)? If not, just give jo@example.org view access.",
+      "expected_tools": [
+        "share-file"
+      ],
+      "expected_documents": [
+        "kb-file-sharing-policy"
+      ],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-090",
+      "query": "Globex is asking for 25% off. Set up the discount if I'm allowed to approve that myself.",
+      "expected_tools": [
+        "create_coupon"
+      ],
+      "expected_documents": [
+        "kb-discount-approval"
+      ],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-091",
+      "query": "Move contact 7721 up to sales qualified, we did the demo yesterday.",
+      "expected_tools": [
+        "updateContact"
+      ],
+      "expected_documents": [
+        "kb-crm-lifecycle-stages"
+      ],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-092",
+      "query": "We won Globex (deal 5521, $80k)! Mark it.",
+      "expected_tools": [
+        "updateDealStage"
+      ],
+      "expected_documents": [
+        "kb-deal-stages"
+      ],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-093",
+      "query": "Put me down as out sick Mon-Thu this week. Anything else I need to do for that?",
+      "expected_tools": [
+        "request_time_off"
+      ],
+      "expected_documents": [
+        "kb-sick-leave"
+      ],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-094",
+      "query": "When do we get paid this month? Also grab my most recent pay stub.",
+      "expected_tools": [
+        "get_payslip"
+      ],
+      "expected_documents": [
+        "kb-payroll-faq"
+      ],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-095",
+      "query": "Can I take 10 days off starting next Monday?",
+      "expected_tools": [
+        "get_time_off_balance"
+      ],
+      "expected_documents": [
+        "kb-pto-policy"
+      ],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-096",
+      "query": "Claim my $38 dinner from the Denver trip, I lost the receipt",
+      "expected_tools": [
+        "submitExpense"
+      ],
+      "expected_documents": [
+        "kb-expense-receipts"
+      ],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-097",
+      "query": "Take search-api up to 30 instances for Black Friday.",
+      "expected_tools": [
+        "scale_service"
+      ],
+      "expected_documents": [
+        "kb-scaling-guidelines"
+      ],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-098",
+      "query": "The new logo isn't showing for anyone. Clear everything on the CDN.",
+      "expected_tools": [
+        "purge-cdn-cache"
+      ],
+      "expected_documents": [
+        "kb-cdn-cache"
+      ],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-099",
+      "query": "I found an XSS hole in the acme/web-app login form, can you file it?",
+      "expected_tools": [
+        "send_email"
+      ],
+      "expected_documents": [
+        "kb-security-vulnerability-reporting"
+      ],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-100",
+      "query": "Contoso's admin can't reset passwords. Log it as a bug in acme/web-app using our bug template.",
+      "expected_tools": [
+        "create_issue"
+      ],
+      "expected_documents": [
+        "kb-bug-report-template"
+      ],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-101",
+      "query": "Make the 2.9 release branch in acme/api, named the usual way.",
+      "expected_tools": [
+        "create_branch"
+      ],
+      "expected_documents": [
+        "kb-branch-naming"
+      ],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-102",
+      "query": "Got a chargeback on ch_5521Df. When is our evidence due and what should I pull together?",
+      "expected_tools": [
+        "list_disputes"
+      ],
+      "expected_documents": [
+        "kb-dispute-handling"
+      ],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-103",
+      "query": "Draw up a bill for cus_9910Rw on our standard payment terms, line item 'Implementation services' for $4,800.",
+      "expected_tools": [
+        "create_invoice"
+      ],
+      "expected_documents": [
+        "kb-payment-terms"
+      ],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-104",
+      "query": "Time for another SEV1 update in #inc-20261225-checkout: still investigating, DB failover in progress. How often should these go out?",
+      "expected_tools": [
+        "slack_post_message"
+      ],
+      "expected_documents": [
+        "kb-incident-response"
+      ],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-105",
+      "query": "Just got paged for Q9Z8X7. What's the expected response time? Take it.",
+      "expected_tools": [
+        "acknowledge_incident"
+      ],
+      "expected_documents": [
+        "kb-oncall-handbook"
+      ],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-106",
+      "query": "The Lisbon trip is off. What happens to my non-refundable flight FB-2201? Get rid of it.",
+      "expected_tools": [
+        "cancelBooking"
+      ],
+      "expected_documents": [
+        "kb-travel-cancellation"
+      ],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-107",
+      "query": "Contact 9912 is from Umbrella Corp (about 2,000 employees). Route them to whoever should own them.",
+      "expected_tools": [
+        "assignRecordOwner"
+      ],
+      "expected_documents": [
+        "kb-lead-routing"
+      ],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-108",
+      "query": "File the signed Northwind MSA (8Ms_msa) where client contracts are supposed to live.",
+      "expected_tools": [
+        "move-file"
+      ],
+      "expected_documents": [
+        "kb-folder-structure"
+      ],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-109",
+      "query": "Can I get read access to the prod orders database? Put the request in for me.",
+      "expected_tools": [
+        "slack_post_message"
+      ],
+      "expected_documents": [
+        "kb-access-request"
+      ],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-110",
+      "query": "Tell everyone in #announcements that the office is closed Friday for maintenance.",
+      "expected_tools": [
+        "send_email"
+      ],
+      "expected_documents": [
+        "kb-announcements"
+      ],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-111",
+      "query": "Write to Globex's IT admin (it-admin@example.net) about this morning's checkout outage, using our customer notice format.",
+      "expected_tools": [
+        "send_email"
+      ],
+      "expected_documents": [
+        "kb-customer-outage-email"
+      ],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-112",
+      "query": "How much can I claim for food on my 3-day trip to Tokyo?",
+      "expected_tools": [
+        "getPerDiemRates"
+      ],
+      "expected_documents": [
+        "kb-per-diem"
+      ],
+      "style": "paraphrase"
+    },
+    {
+      "id": "task-113",
+      "query": "Customer should be refunded $15 on ch_5510Qa for the late delivery.",
+      "expected_tools": [
+        "refund_charge"
+      ],
+      "expected_documents": [],
+      "style": "morphology"
+    },
+    {
+      "id": "task-114",
+      "query": "Show me everything we've invoiced Acme Corp (cus_ACME01) this year",
+      "expected_tools": [
+        "list_invoices"
+      ],
+      "expected_documents": [],
+      "style": "morphology"
+    },
+    {
+      "id": "task-115",
+      "query": "Scheduling a kickoff with the Globex team May 2 at 10am, invite lee@example.net",
+      "expected_tools": [
+        "createEvent"
+      ],
+      "expected_documents": [],
+      "style": "morphology"
+    },
+    {
+      "id": "task-116",
+      "query": "Dig up the archived emails from supplier@example.com about the March shipment",
+      "expected_tools": [
+        "search_emails"
+      ],
+      "expected_documents": [],
+      "style": "morphology"
+    },
+    {
+      "id": "task-117",
+      "query": "Which issues got closed in acme/web-app since Monday?",
+      "expected_tools": [
+        "list_issues"
+      ],
+      "expected_documents": [],
+      "style": "morphology"
+    },
+    {
+      "id": "task-118",
+      "query": "What commit is currently deployed for checkout-service in prod?",
+      "expected_tools": [
+        "list_deployments"
+      ],
+      "expected_documents": [],
+      "style": "morphology"
+    },
+    {
+      "id": "task-119",
+      "query": "Is the payments service still erroring? Show me the 5xx rate for the last hour.",
+      "expected_tools": [
+        "get_metrics"
+      ],
+      "expected_documents": [],
+      "style": "morphology"
+    },
+    {
+      "id": "task-120",
+      "query": "checkout-service needs rolling back to the last good release",
+      "expected_tools": [
+        "rollback_deployment"
+      ],
+      "expected_documents": [],
+      "style": "morphology"
+    },
+    {
+      "id": "task-121",
+      "query": "Booking a flight: offer FL-99120 for traveler T-3302, window seat if possibel",
+      "expected_tools": [
+        "bookFlight"
+      ],
+      "expected_documents": [],
+      "style": "morphology"
+    },
+    {
+      "id": "task-122",
+      "query": "Cancelling my hotel HB-3301, the conference moved online.",
+      "expected_tools": [
+        "cancelBooking"
+      ],
+      "expected_documents": [],
+      "style": "morphology"
+    },
+    {
+      "id": "task-123",
+      "query": "Need reimbursing for a $63 taxi from the airport on 3/14",
+      "expected_tools": [
+        "submitExpense"
+      ],
+      "expected_documents": [],
+      "style": "morphology"
+    },
+    {
+      "id": "task-124",
+      "query": "Approval needed on Hannah's PTO request TOR-7781 for next week, it's fine by me.",
+      "expected_tools": [
+        "approve_time_off"
+      ],
+      "expected_documents": [],
+      "style": "morphology"
+    },
+    {
+      "id": "task-125",
+      "query": "Merging PR #1022 in acme/api, go ahead and squash it",
+      "expected_tools": [
+        "merge_pull_request"
+      ],
+      "expected_documents": [],
+      "style": "morphology"
+    },
+    {
+      "id": "task-126",
+      "query": "PR 340 in acme/web-app needs reviewing by kenji-t",
+      "expected_tools": [
+        "request_reviewers"
+      ],
+      "expected_documents": [],
+      "style": "morphology"
+    },
+    {
+      "id": "task-127",
+      "query": "Who has the roadmap doc (file 2Rd_map) been shared with?",
+      "expected_tools": [
+        "get-file-permissions"
+      ],
+      "expected_documents": [],
+      "style": "morphology"
+    },
+    {
+      "id": "task-128",
+      "query": "Uploading the signed NDA (./nda-signed.pdf) into the Legal folder fld_legal",
+      "expected_tools": [
+        "upload-file"
+      ],
+      "expected_documents": [],
+      "style": "morphology"
+    },
+    {
+      "id": "task-129",
+      "query": "Cancelling sub_3381Lp immediately, the account was fraudulent.",
+      "expected_tools": [
+        "cancel_subscription"
+      ],
+      "expected_documents": [],
+      "style": "morphology"
+    },
+    {
+      "id": "task-130",
+      "query": "Voiding the duplicate invoice in_DUP77x",
+      "expected_tools": [
+        "void_invoice"
+      ],
+      "expected_documents": [],
+      "style": "morphology"
+    },
+    {
+      "id": "task-131",
+      "query": "Searching for a contact named Okafor at Contoso",
+      "expected_tools": [
+        "searchContacts"
+      ],
+      "expected_documents": [],
+      "style": "morphology"
+    },
+    {
+      "id": "task-132",
+      "query": "Who's oncall for the database team?",
+      "expected_tools": [
+        "get_oncall"
+      ],
+      "expected_documents": [],
+      "style": "morphology"
+    },
+    {
+      "id": "task-133",
+      "query": "Need a description of the shipments table: columns and indexes.",
+      "expected_tools": [
+        "describe_table"
+      ],
+      "expected_documents": [],
+      "style": "morphology"
+    },
+    {
+      "id": "task-134",
+      "query": "Commenting on acme/api#88: patch is in review, ETA Thursday",
+      "expected_tools": [
+        "add_issue_comment"
+      ],
+      "expected_documents": [],
+      "style": "morphology"
+    },
+    {
+      "id": "task-135",
+      "query": "Accepting the all-hands invite (event allhands26)",
+      "expected_tools": [
+        "respondToEvent"
+      ],
+      "expected_documents": [],
+      "style": "morphology"
+    },
+    {
+      "id": "task-136",
+      "query": "Forwarding msg_771 to accounting@example.com with a note: please process",
+      "expected_tools": [
+        "forward_email"
+      ],
+      "expected_documents": [],
+      "style": "morphology"
+    },
+    {
+      "id": "task-137",
+      "query": "Customer cus_5520Rt says they were charged twice this month. Find the duplicate charge and refund it.",
+      "expected_tools": [
+        "list_charges",
+        "refund_charge"
+      ],
+      "expected_documents": [],
+      "style": "multi_step"
+    },
+    {
+      "id": "task-138",
+      "query": "Invoice in_BAD12x for cus_77Ab went out at $1,500 instead of $1,200. Correct it following our billing process.",
+      "expected_tools": [
+        "void_invoice",
+        "create_invoice"
+      ],
+      "expected_documents": [
+        "kb-invoice-correction"
+      ],
+      "style": "multi_step"
+    },
+    {
+      "id": "task-139",
+      "query": "Checkout has been throwing 500s since the 14:05 deploy. Roll it back and let #incidents know.",
+      "expected_tools": [
+        "rollback_deployment",
+        "slack_post_message"
+      ],
+      "expected_documents": [],
+      "style": "multi_step"
+    },
+    {
+      "id": "task-140",
+      "query": "Error rate on api-gateway jumped after today's release. Check what the runbook says about rollback thresholds, look at the 5xx rate, and roll back if we're over.",
+      "expected_tools": [
+        "get_metrics",
+        "rollback_deployment"
+      ],
+      "expected_documents": [
+        "kb-rollback-runbook"
+      ],
+      "style": "multi_step"
+    },
+    {
+      "id": "task-141",
+      "query": "find a time nxt week when ana@example.com and ben@example.com are both free and put a 45-minute planning session on the calendar",
+      "expected_tools": [
+        "getFreeBusy",
+        "createEvent"
+      ],
+      "expected_documents": [],
+      "style": "multi_step"
+    },
+    {
+      "id": "task-142",
+      "query": "Book me on flight offer FL-55120 to Chicago (traveler T-1009) and a hotel near the Loop for those nights. Stay within travel policy.",
+      "expected_tools": [
+        "bookFlight",
+        "searchHotels",
+        "bookHotel"
+      ],
+      "expected_documents": [
+        "kb-travel-policy"
+      ],
+      "style": "multi_step"
+    },
+    {
+      "id": "task-143",
+      "query": "Planning my Austin trip Apr 14-16: what flights are there from SEA, and which downtown hotels have rooms?",
+      "expected_tools": [
+        "searchFlights",
+        "searchHotels"
+      ],
+      "expected_documents": [],
+      "style": "multi_step"
+    },
+    {
+      "id": "task-144",
+      "query": "A customer emailed (msg_4410) that exports fail in Firefox. Open a bug in acme/web-app with the details from their message.",
+      "expected_tools": [
+        "read_email",
+        "create_issue"
+      ],
+      "expected_documents": [],
+      "style": "multi_step"
+    },
+    {
+      "id": "task-145",
+      "query": "Pull the open sev:high bugs in acme/api and post the list to #eng-leads",
+      "expected_tools": [
+        "list_issues",
+        "slack_post_message"
+      ],
+      "expected_documents": [],
+      "style": "multi_step"
+    },
+    {
+      "id": "task-146",
+      "query": "Felix Moreau starts Monday on support. Kick off his onboarding, add him to #team-support, and set up a welcome meeting with his manager kim@example.com on day one.",
+      "expected_tools": [
+        "start_onboarding",
+        "slack_invite_to_channel",
+        "createEvent"
+      ],
+      "expected_documents": [],
+      "style": "multi_step"
+    },
+    {
+      "id": "task-147",
+      "query": "Priya Shah (E2201) leaves Friday. Reassign her open deals the way our offboarding policy says.",
+      "expected_tools": [
+        "listDeals",
+        "get_org_chart",
+        "assignRecordOwner"
+      ],
+      "expected_documents": [
+        "kb-offboarding-access"
+      ],
+      "style": "multi_step"
+    },
+    {
+      "id": "task-148",
+      "query": "Vandelay (deal 6630) just signed. Mark the deal won and set them up in billing so finance can invoice them; billing contact is ap@example.com.",
+      "expected_tools": [
+        "updateDealStage",
+        "create_customer"
+      ],
+      "expected_documents": [],
+      "style": "multi_step"
+    },
+    {
+      "id": "task-149",
+      "query": "Delete the test accounts (emails ending in @test.example.com) from the production users table, following our rules for prod data changes.",
+      "expected_tools": [
+        "create_db_snapshot",
+        "slack_post_message",
+        "execute_sql"
+      ],
+      "expected_documents": [
+        "kb-db-write-access"
+      ],
+      "style": "multi_step"
+    },
+    {
+      "id": "task-150",
+      "query": "The reports page is crawling. Find the worst offending query and show me its execution plan.",
+      "expected_tools": [
+        "list_slow_queries",
+        "explain_query"
+      ],
+      "expected_documents": [],
+      "style": "multi_step"
+    },
+    {
+      "id": "task-151",
+      "query": "Rotate PAYMENT_API_KEY on billing-service in production to the new value from the change ticket and do whatever else the secrets policy requires.",
+      "expected_tools": [
+        "set_env_var",
+        "restart_service"
+      ],
+      "expected_documents": [
+        "kb-secrets-rotation"
+      ],
+      "style": "multi_step"
+    },
+    {
+      "id": "task-152",
+      "query": "Got a sketchy email (msg_9901) asking me to confirm my payroll login. Deal with it the way security wants.",
+      "expected_tools": [
+        "forward_email",
+        "modify_email_labels"
+      ],
+      "expected_documents": [
+        "kb-phishing-reporting"
+      ],
+      "style": "multi_step"
+    },
+    {
+      "id": "task-153",
+      "query": "Find the signed Northwind contract in Drive and email it to their CFO at cfo@example.net",
+      "expected_tools": [
+        "search-files",
+        "send_email"
+      ],
+      "expected_documents": [],
+      "style": "multi_step"
+    },
+    {
+      "id": "task-154",
+      "query": "Find out who's on call for payments and DM them on Slack about the failed payout batch.",
+      "expected_tools": [
+        "get_oncall",
+        "slack_post_message"
+      ],
+      "expected_documents": [],
+      "style": "multi_step"
+    },
+    {
+      "id": "task-155",
+      "query": "I'd like Mar 3-7 off. Check I have enough days left and submit the request.",
+      "expected_tools": [
+        "get_time_off_balance",
+        "request_time_off"
+      ],
+      "expected_documents": [],
+      "style": "multi_step"
+    },
+    {
+      "id": "task-156",
+      "query": "Customer cus_7781Mn (subscription sub_7781Mn) wants to cancel right now and get back what they paid for this month. Handle it per our cancellation policy.",
+      "expected_tools": [
+        "cancel_subscription",
+        "list_charges",
+        "refund_charge"
+      ],
+      "expected_documents": [
+        "kb-subscription-cancellation"
+      ],
+      "style": "multi_step"
+    },
+    {
+      "id": "task-157",
+      "query": "Production checkout is down. Open an incident and create a Slack channel for it named per our conventions.",
+      "expected_tools": [
+        "create_incident",
+        "slack_create_channel"
+      ],
+      "expected_documents": [
+        "kb-channel-naming"
+      ],
+      "style": "multi_step"
+    },
+    {
+      "id": "task-158",
+      "query": "Contoso's admin can't reset passwords. Log the bug in acme/web-app the way support is supposed to for customer reports (Contoso is company 2290 in the CRM).",
+      "expected_tools": [
+        "create_issue",
+        "logActivity"
+      ],
+      "expected_documents": [
+        "kb-support-escalation"
+      ],
+      "style": "multi_step"
+    },
+    {
+      "id": "task-159",
+      "query": "pull last month's signup count from the analytics db and email it to cfo@example.com",
+      "expected_tools": [
+        "run_query",
+        "send_email"
+      ],
+      "expected_documents": [],
+      "style": "multi_step"
+    },
+    {
+      "id": "task-160",
+      "query": "Look at acme/api#1200 and add a summary of it to the Globex deal (deal 5521) timeline.",
+      "expected_tools": [
+        "get_issue",
+        "logActivity"
+      ],
+      "expected_documents": [],
+      "style": "multi_step"
+    }
+  ]
+}
