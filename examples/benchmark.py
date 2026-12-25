@@ -1,7 +1,19 @@
-"""Synthetic, offline context selection benchmark. No model quality claims."""
-from contextcompiler import Compiler, ContextItem
+"""Synthetic, offline context selection benchmark. No model quality claims.
+
+The shadow section uses a fake provider (word-count tokenizer plus fixed
+overhead), so its "actual" numbers only exercise the reconciliation path.
+"""
+from contextcompiler import AnthropicMessages, Compiler, ContextItem, OpenAIChat, shadow
+from contextcompiler.compiler import WORD, serialize
 import json
 import time
+
+
+def fake_provider(adapter, request):
+    tokens = len(WORD.findall(serialize(request))) + 7
+    if isinstance(adapter, AnthropicMessages):
+        return {"usage": {"input_tokens": tokens, "output_tokens": 0}}
+    return {"usage": {"prompt_tokens": tokens, "completion_tokens": 0}}
 
 
 def main():
@@ -24,12 +36,24 @@ def main():
         }))
     for i in range(50):
         items.append(ContextItem(f"travel-{i}", "document", "Travel itineraries, hotels, flights. " * 28))
+    task = dict(system_prompt="Never charge without authorization.",
+                query="Validate credits before building an application.",
+                items=items, token_budget=1000)
+    expected = {"billing-policy", "pricing", "validate-credits"}
     start = time.perf_counter()
-    result = Compiler().compile(system_prompt="Never charge without authorization.",
-                                query="Validate credits before building an application.",
-                                items=items, token_budget=1000)
+    result = Compiler().compile(**task)
     elapsed = (time.perf_counter() - start) * 1000
-    assert {d.id for d in result.decisions if d.included} == {"billing-policy", "pricing", "validate-credits"}
+    assert {d.id for d in result.decisions if d.included} == expected
+
+    shadows = {}
+    for adapter in (OpenAIChat(), AnthropicMessages()):
+        run = shadow(Compiler(adapter=adapter), **task)
+        assert {d.id for d in run.compiled.decisions if d.included} == expected
+        # Shadow mode sends the original request; the compiled one is only reported.
+        sent = adapter.request(run.original, model="fake-model", max_output_tokens=1024)
+        report = run.report(adapter.usage(fake_provider(adapter, sent)))
+        report.pop("excluded_ids")
+        shadows[adapter.name] = report
     print(json.dumps({
         "workload": "synthetic billing task; 153 candidate items",
         "counter": result.counter_name,
@@ -39,6 +63,7 @@ def main():
         "required_and_expected_items_retained": True,
         "compiler_latency_ms": round(elapsed, 3),
         "model_quality_measured": False,
+        "shadow_fake_provider": shadows,
     }, indent=2))
 
 

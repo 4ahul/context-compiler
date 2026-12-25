@@ -21,3 +21,10 @@ LLM applications send instructions, tool descriptions, evidence and memory on ea
 - Output does not persist model conversation state: memory items are evidence strings, not preserved native tool-call transcripts.
 - Greedy selection is not globally optimal and recomputing serialized payload counts may become expensive at scale.
 - Data is not an authorization boundary. Applications must validate authorization, side effects and tool inputs separately.
+
+## Provider adapters (v0.2)
+- An adapter renders the generic compilation into a provider request body; the compiler counts that body, so the budget applies to what is sent (minus provider framing the counter cannot see).
+- Adapters are plain dict transforms, no SDKs or network. Native-shape tools pass through untouched; cross-shape conversion copies the JSON schema whole and drops only non-model metadata (e.g. MCP annotations stay in `Compilation.tools`, not in the request).
+- `request()` refuses a compilation made for another provider, so budget guarantees cannot silently drift.
+- Reconciliation compares the local estimate with provider-reported usage; it calibrates, it does not prove cost savings.
+- Shadow mode compiles twice (all items required, then the real budget) and never raises on budget failure, so production traffic is unaffected.

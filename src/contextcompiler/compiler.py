@@ -6,7 +6,10 @@ from copy import deepcopy
 import json
 import math
 import re
-from typing import Any, Callable, Literal
+from typing import TYPE_CHECKING, Any, Callable, Literal
+
+if TYPE_CHECKING:
+    from .providers import Adapter
 
 Kind = Literal["instruction", "document", "memory", "tool"]
 Counter = Callable[[str], int]
@@ -75,6 +78,8 @@ class Compilation:
     budget: int
     decisions: tuple[Decision, ...] = field(default_factory=tuple)
     counter_name: str = "estimate_tokens"
+    provider: str = "generic"
+    tool_tokens: int = 0
 
     @property
     def saved_tokens(self) -> int:
@@ -96,8 +101,9 @@ class Compiler:
     heuristic: passing compilation is not proof of semantic equivalence.
     """
 
-    def __init__(self, counter: Counter = estimate_tokens):
+    def __init__(self, counter: Counter = estimate_tokens, adapter: Adapter | None = None):
         self.counter = counter
+        self.adapter = adapter
 
     def compile(self, *, system_prompt: str, query: str,
                 items: list[ContextItem] | tuple[ContextItem, ...] = (),
@@ -175,12 +181,21 @@ class Compiler:
             messages.append({"role": "user", "content": query})
             return messages, tools
 
-        def measure(selected: set[str]) -> int:
-            messages, tools = render(selected)
-            result = self.counter(serialize({"messages": messages, "tools": tools}))
+        def count(value: Any) -> int:
+            result = self.counter(serialize(value))
             if type(result) is not int or result < 0:
                 raise InvalidContext("Token counter must return a non-negative integer")
             return result
+
+        def payload(selected: set[str]) -> dict[str, Any]:
+            # Count the exact provider-shaped body when an adapter is set.
+            messages, tools = render(selected)
+            if self.adapter is None:
+                return {"messages": messages, "tools": tools}
+            return self.adapter.format(messages, tools)
+
+        def measure(selected: set[str]) -> int:
+            return count(payload(selected))
 
         mandatory_roots = {i.id for i in items if i.required or i.kind == "instruction"}
         selected: set[str] = set()
@@ -219,7 +234,8 @@ class Compiler:
                 reasons[added] = "relevant optional item" if added == item.id else f"dependency of {item.id}"
 
         messages, tools = render(selected)
-        final_cost = measure(selected)
+        final = payload(selected)
+        final_cost = count(final)
         if final_cost > token_budget:
             raise BudgetExceeded(final_cost, token_budget)
         return Compilation(
@@ -228,4 +244,6 @@ class Compiler:
             budget=token_budget,
             decisions=tuple(Decision(i.id, i.id in selected, reasons[i.id], relevance[i.id]) for i in items),
             counter_name=getattr(self.counter, "__name__", type(self.counter).__name__),
+            provider=self.adapter.name if self.adapter else "generic",
+            tool_tokens=count(final["tools"]) if final.get("tools") else 0,
         )
