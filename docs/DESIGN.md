@@ -8,7 +8,7 @@ LLM applications send instructions, tool descriptions, evidence and memory on ea
 2. Resolve dependency graph and reject missing references and cycles.
 3. Protect all instruction items, explicitly required roots and their closure.
 4. Render and count complete serialized payload. Fail closed if required context cannot fit.
-5. Rank optional evidence/tools by lexical overlap with query times priority, breaking ties by ID. Tool text is names, descriptions and property names only, so JSON keywords (`type`, `object`, `required`) never count and a tool scores the same in every provider shape.
+5. Rank optional evidence/tools by BM25 relevance to the query times priority, breaking ties by ID. Words are camelCase-split, casefolded and lightly stemmed; query stopwords, URLs and e-mail addresses are dropped; a tool's name counts twice. Tool text is names, descriptions and property names only, so JSON keywords (`type`, `object`, `required`) never count and a tool scores the same in every provider shape.
 6. Admit a candidate and its transitive dependencies together only if the resulting payload fits.
 7. Render in original manifest order and report decisions.
 

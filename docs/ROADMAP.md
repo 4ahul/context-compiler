@@ -17,11 +17,12 @@
 - [ ] Other provider adapters (Gemini, Bedrock Converse, ...), on demand.
 
 ## Milestone 2 — evidence-based selection
-- [ ] Evaluation corpus of anonymized or synthetic tasks with expected tool/evidence IDs.
+- [x] Evaluation corpus of anonymized or synthetic tasks with expected tool/evidence IDs (`evals/`, synthetic; dev/test split).
+- [x] Pre-registered lexical baseline and improved lexical ranker, tuned on dev and reported once on test (`docs/eval-*.json`).
 - [ ] Configurable semantic ranker (local or opt-in embedding provider).
 - [ ] Multi-step dependency retrieval and fallback when required evidence is absent.
 - [ ] Compare static full context, lexical compiler and semantic compiler at several budgets.
-- [ ] Track tool recall, required evidence retention, task completion, measured token usage and p50/p95 latency.
+- [ ] Track tool recall, required evidence retention, task completion, measured token usage and p50/p95 latency. (Recall, evidence completeness, estimated tokens and latency are tracked; task completion needs model runs.)
 
 ## Milestone 3 — verified optimization
 - [ ] Behavioral contracts and golden task suites with deterministic verifiers.

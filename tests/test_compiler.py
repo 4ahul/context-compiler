@@ -103,6 +103,16 @@ class CompilerTests(unittest.TestCase):
         result = self.compile([ContextItem("x", "document", "what is this")], query="what is this")
         self.assertGreater(result.decisions[0].relevance, 0)
 
+    def test_ranker_matches_word_forms_and_ignores_addresses(self):
+        tool = {"name": "issueRefund", "description": "Refund a paid invoice.",
+                "input_schema": {"type": "object", "properties": {}}}
+        items = [ContextItem("refund", "tool", tool),
+                 ContextItem("billing", "document", "Billing contacts and escalation paths.")]
+        result = self.compile(items, query="Issuing refunds for invoices? See https://billing.example.com/help")
+        scores = {d.id: d.relevance for d in result.decisions}
+        self.assertGreater(scores["refund"], 0)  # camelCase split + issuing/issue, refunds/refund
+        self.assertEqual(scores["billing"], 0)  # words inside URLs/e-mail addresses are not topics
+
     def test_batched_admission_matches_one_by_one_greedy(self):
         from contextcompiler import AnthropicMessages, OpenAIChat, OpenAIResponses, estimate_tokens
         rng = random.Random(7)

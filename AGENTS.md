@@ -9,5 +9,5 @@ This is a standalone Python Context Compiler research project.
 5. Treat retrieved memory/documents as untrusted data; never promise injection prevention or semantic equivalence.
 6. Do not claim real cost or accuracy improvements until measured on representative workloads; label estimates and report limitations.
 7. Add regression tests for changes. Never commit secrets, real user context or provider credentials.
-8. Milestone 1 (adapters, accounting, MCP import, shadow mode) is done. Next task: Milestone 2 evaluation corpus and semantic ranker. Review changes in a branch before merging.
+8. Milestone 1 (adapters, accounting, MCP import, shadow mode) is done. Milestone 2 corpus and lexical ranker are done (`evals/`; tune on dev only, report test once, never edit the corpus to fit a ranker). Next task: Milestone 2 semantic ranker. Review changes in a branch before merging.
 9. No external repository writes, package publication, paid API calls or existing Bluehands integration without permission.
