@@ -15,6 +15,14 @@ if TYPE_CHECKING:
 Kind = Literal["instruction", "document", "memory", "tool"]
 Counter = Callable[[str], int]
 WORD = re.compile(r"[^\W_]+", re.UNICODE)
+# Common English words that would otherwise make almost every item "relevant".
+STOPWORDS = frozenset("""
+a about after again all also am an and any are as at be been before being both but by can could
+did do does doing for from had has have having he her here hers him his how i if in into is it its
+me more most my no nor not now of off on once only or other our ours out over own same she should
+so some such than that the their them then there these they this those through to too under until
+up very was we were what when where which while who whom why will with would you your yours
+""".split())
 
 
 class InvalidContext(ValueError):
@@ -53,6 +61,12 @@ def serialize(value: Any) -> str:
 
 def terms(text: str) -> set[str]:
     return set(WORD.findall(text.casefold()))
+
+
+def query_terms(query: str) -> set[str]:
+    """Query words minus stopwords; falls back to all words if only stopwords remain."""
+    words = terms(query)
+    return (words - STOPWORDS) or words
 
 
 def tool_text(value: Any, key: str | None = None) -> str:
@@ -248,12 +262,12 @@ class Compiler:
         if required_cost > token_budget:
             raise BudgetExceeded(required_cost, token_budget)
 
-        query_terms = terms(query)
+        wanted = query_terms(query)
         relevance = {}
         for item in items:
             text = item.content if isinstance(item.content, str) else tool_text(item.content)
             item_terms = terms(" ".join((item.id, text, *item.tags)))
-            relevance[item.id] = len(query_terms & item_terms) / max(1, len(query_terms))
+            relevance[item.id] = len(wanted & item_terms) / max(1, len(wanted))
 
         reasons = {i: ("protected instruction" if by_id[i].kind == "instruction"
                        else "required" if i in mandatory_roots else "required dependency")

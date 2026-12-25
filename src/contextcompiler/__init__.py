@@ -14,4 +14,4 @@ __all__ = [
     "Adapter", "AnthropicMessages", "OpenAIChat", "OpenAIResponses", "Shadow", "Usage",
     "from_mcp_tools", "reconcile", "shadow",
 ]
-__version__ = "0.2.0"
+__version__ = "0.2.1"
