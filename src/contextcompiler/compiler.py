@@ -274,22 +274,43 @@ class Compiler:
                    for i in selected}
         candidates = sorted((i for i in items if i.id not in selected),
                             key=lambda i: (-relevance[i.id] * i.priority, i.id))
-        # ponytail: one full payload count per candidate is O(n * payload); fine for hundreds of
-        # items. Upgrade path: batch-admit runs of candidates when the counter is monotonic.
+        ranked = []
         for item in candidates:
-            if item.id in selected:
-                continue
             if relevance[item.id] == 0 or item.priority == 0:
                 reasons[item.id] = "no lexical relevance or zero priority"
-                continue
-            addition = set(closures[item.id]) - selected
-            proposed = selected | addition
-            if measure(proposed) > token_budget:
-                reasons[item.id] = "dependency group exceeds budget"
-                continue
-            selected = proposed
-            for added in addition:
-                reasons[added] = "relevant optional item" if added == item.id else f"dependency of {item.id}"
+            else:
+                ranked.append(item)
+        # Greedy admission in rank order. When the payload count can only grow as items are
+        # added (built-in byte counters with built-in adapters), a run of candidates that fits
+        # together would each have fit one by one, so runs are tried in doubling batches.
+        # Rejections are always decided singly, so the result equals one-by-one greedy.
+        # ponytail: still one full payload count per rejection, O(rejections * payload).
+        monotonic = self.counter in (estimate_tokens, len) and (
+            self.adapter is None or type(self.adapter).__module__ == "contextcompiler.providers")
+        step, pos = 1, 0
+        while pos < len(ranked):
+            batch, end = [], pos
+            while end < len(ranked) and len(batch) < step:
+                if ranked[end].id not in selected:
+                    batch.append(ranked[end])
+                end += 1
+            if not batch:
+                break
+            addition = frozenset().union(*(closures[i.id] for i in batch)) - selected
+            if measure(selected | addition) <= token_budget:
+                for item in batch:
+                    if item.id in selected:  # already added as a dependency within this batch
+                        continue
+                    group = closures[item.id] - selected
+                    selected = selected | group
+                    for added in group:
+                        reasons[added] = "relevant optional item" if added == item.id else f"dependency of {item.id}"
+                pos, step = end, (step * 2 if monotonic else 1)
+            elif len(batch) > 1:
+                step = 1  # retry this run one candidate at a time
+            else:
+                reasons[batch[0].id] = "dependency group exceeds budget"
+                pos = end
 
         messages, tools = render(selected)
         final = payload(selected)
